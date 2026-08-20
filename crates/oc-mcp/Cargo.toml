@@ -1,0 +1,14 @@
+[package]
+name = "oc-mcp"
+description = "MCP tool layer: wire protocol, tool registry, validate-then-mutate command generation. The logic center."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+
+[dependencies]
+oc-dsl = { path = "../oc-dsl" }
+oc-format = { path = "../oc-format" }
+oc-generate = { path = "../oc-generate" }
+oc-play = { path = "../oc-play" }
+oc-export = { path = "../oc-export" }

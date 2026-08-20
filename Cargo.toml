@@ -1,0 +1,29 @@
+[workspace]
+resolver = "2"
+# Glob instead of an explicit list: creating a new crate incrementally must not
+# require editing `members`, and a not-yet-listed crate must not break
+# `cargo build -p X` at the resolve stage.
+members = ["crates/*"]
+
+# A bare `cargo build` / `cargo test` (no `-p`, no `--workspace`) builds only
+# the shippable binary. CI passes `--workspace` explicitly, which overrides
+# this set.
+default-members = ["crates/oc-cli"]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2021"
+rust-version = "1.87"
+license = "MIT"
+
+[workspace.dependencies]
+# Dependency management IS boundary management:
+# - serde / serde_json are NOT exposed here on purpose. `oc-dsl` (the contract
+#   crate) opts into them explicitly; nothing else gets them "for free".
+# - The IO stack (tokio / reqwest / ...) intentionally never appears here, so
+#   the contract and format crates can never pull IO transitively.
+
+[profile.release]
+strip = true
+lto = "thin"
+codegen-units = 1

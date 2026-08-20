@@ -1,0 +1,10 @@
+[package]
+name = "oc-play"
+description = "Action playback state machine (teach mode) and tutor context assembly over course content + runtime records."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+
+[dependencies]
+oc-dsl = { path = "../oc-dsl" }

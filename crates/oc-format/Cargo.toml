@@ -1,0 +1,10 @@
+[package]
+name = "oc-format"
+description = ".cr (classroom) ZIP container I/O: manifest, stage.json, assets, runtime JSONL. Raw-preserving writes."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+
+[dependencies]
+oc-dsl = { path = "../oc-dsl" }

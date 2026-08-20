@@ -1,0 +1,10 @@
+[package]
+name = "oc-dsl"
+description = "Course DSL contract: document types, validate/normalize/migrate. No IO, no async."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+
+[dependencies]
+# Whitelist only: serde / serde_json / thiserror (added at M0 implementation).

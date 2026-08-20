@@ -1,0 +1,14 @@
+[package]
+name = "oc-cli"
+description = "Thin-shell `opencourse` binary: argument parsing and dispatch only. No business logic."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+
+[[bin]]
+name = "opencourse"
+path = "src/main.rs"
+
+[dependencies]
+oc-mcp = { path = "../oc-mcp" }
