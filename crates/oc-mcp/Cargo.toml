@@ -11,4 +11,5 @@ oc-dsl = { path = "../oc-dsl" }
 oc-format = { path = "../oc-format" }
 oc-generate = { path = "../oc-generate" }
 oc-play = { path = "../oc-play" }
+oc-analytics = { path = "../oc-analytics" }
 oc-export = { path = "../oc-export" }

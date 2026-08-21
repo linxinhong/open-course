@@ -24,6 +24,7 @@ cargo deny check         # license / ban / advisory gates
 | `oc-format` | format | `.cr` ZIP container I/O, manifest, runtime JSONL. Raw-preserving writes. |
 | `oc-generate` | capability | LLM provider trait, prompt templates, generation state machine. |
 | `oc-play` | capability | Action playback state machine + tutor context assembly. |
+| `oc-analytics` | capability | Learning-behavior analytics over runtime JSONL: completion, engagement, mastery, participation. |
 | `oc-export` | capability | Self-contained HTML (embedded viewer bundle) and OOXML pptx export. |
 | `oc-mcp` | agent interface | MCP wire + tool registry. The logic center; validate-then-mutate. |
 | `oc-cli` | agent interface | Thin-shell binary `opencourse`. No business logic. |
@@ -53,6 +54,10 @@ Each invariant lists its enforcement point. Add new ones here and to
 7. No `.rs` file exceeds 800 lines; split into spine + sibling modules and
    re-export from the spine to keep import paths stable. Tests follow the
    same rule (`*_tests.rs` sibling, or `foo/tests/` when they outgrow it).
+8. Runtime learning records are append-only — `oc-format` exposes an append
+   API only (no update/delete), enforced by tests. Records carry
+   `sceneId` + `contentRev` so they stay interpretable across content
+   updates.
 
 ## Style
 

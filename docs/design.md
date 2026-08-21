@@ -39,7 +39,8 @@ quantum-basics.cr  (zip)
 ├── stage.json           # 课程骨架：Stage/Scene/Action（对齐 @openmaic/dsl 契约）
 ├── assets/              # 图片、音频（TTS 缓存）、交互挂件 HTML
 ├── prompts/             # 生成时的 prompt 快照（复现与续备课的上下文）
-├── runtime/             # 学习者数据：chat.jsonl、quiz-attempts.jsonl（append-only）
+├── runtime/             # 学习记录：session/scene_visit/playback/chat/quiz_attempt 等 JSONL（append-only）
+├── analytics/           # 可选：物化的行为分析报告缓存（单一事实源仍是 runtime/）
 └── viewer.html          # 内嵌预构建 renderer 的自包含播放器
 ```
 
@@ -78,6 +79,39 @@ DSL 的 Action 流（speech、spotlight、laser、whiteboard、discussion…）�
 - tutor prompt 携带完整上下文，辅导不是从零开始
 - 学生换设备、换 agent，文件拷走，辅导记录跟着走
 
+### 4.4 学习记录与学习行为分析
+
+`.cr` 不只是课程内容容器，也是**学习过程档案**：内容会更新，过程数据持续沉淀，两者靠版本号解耦。
+
+**学习记录（runtime/，append-only JSONL）**——事件类型：
+
+| 事件 | 内容 | 来源模式 |
+|---|---|---|
+| `session` | 一次学习会话的开始/结束 | 上课/辅导 |
+| `scene_visit` | 进入/离开 scene、停留时长 | 上课 |
+| `playback` | 播放/暂停/跳转/倍速 | 上课 |
+| `chat` / `tutor_qa` | 课堂讨论与辅导问答 | 上课/辅导 |
+| `quiz_attempt` | 答题记录：选项、对错、耗时 | 上课/自学 |
+
+每条事件携带 `sceneId` + `contentRev`（内容版本号），保证内容更新后旧记录仍然可解释。
+
+**内容更新（content update）**——备课重新生成某个 scene 时：
+
+- 该 scene 的 `contentRev` +1，manifest 维护全局 `revision` 与变更历史（谁、何时、改了哪个 scene、为什么）
+- 学习记录只追加、不修改；旧 `contentRev` 的记录自动标记为"对应旧版内容"
+- 分析时可选"只看当前内容版本"或"包含历史版本"两种口径
+
+**行为分析（analytics/）**——从 JSONL 按需计算，不落预聚合数据（单一事实源是 runtime/）；报告可物化到 `analytics/report.json` 作缓存，内容过时即重算：
+
+- **完成度**：scene 覆盖率、课程进度、未学内容清单
+- **投入度**：停留时长分布、会话频率、连续学习天数
+- **掌握度**：测验正确率（按 scene / 按知识点）、错误聚类、薄弱点定位
+- **参与度**：提问数量与主题分布、讨论轮次、辅导求助热点
+
+产出两种形态：`analytics_report` MCP 工具（结构化数据，供 agent 做辅导决策——"他第三章错了 60%，先回炉再往下"）+ 人类可读 Markdown 摘要导出。
+
+**隐私**：所有学习数据只存在 `.cr` 文件里，本地持有，不上报、不联网。
+
 ## 5. 项目骨架（cargo workspace，参考 openpencil）
 
 ```
@@ -96,6 +130,7 @@ open-course/
     ├── oc-format/          # .cr ZIP 容器读写 + manifest + runtime JSONL（依赖 oc-dsl）
     ├── oc-generate/        # LLM provider trait + prompt 模板 + 生成编排状态机
     ├── oc-play/            # Action 播放状态机 + tutor 上下文组装
+    ├── oc-analytics/       # 学习行为分析：runtime JSONL → 报告（完成度/投入度/掌握度/参与度）
     ├── oc-export/          # html（内嵌 viewer bundle）/ pptx（OOXML）导出
     ├── oc-mcp/             # MCP 工具层：wire + 工具注册 + 校验与执行分离
     └── oc-cli/             # 薄壳二进制 `opencourse`：参数解析 → 调能力层
@@ -106,7 +141,7 @@ open-course/
 - **`oc-dsl` 是契约基石**（对标 `jian-ops-schema`）：零运行时依赖，任何 crate 都可以依赖它而不拖入累赘；它自己不依赖任何兄弟 crate。
 - **`oc-mcp` 是逻辑中心，不是薄壳**（对标 `op-mcp`）：工具定义、参数校验、命令生成都住在这里。
 - **`oc-cli` 是薄壳**（对标 `op-cli`）：二进制名 `opencourse`；只做参数解析和调用，不含业务逻辑。（不叫 `oc`：与 OpenShift CLI 冲突。）
-- **`oc-play` / `oc-export` / `oc-generate` 是领域能力 crate**，被 `oc-mcp` 组合，互不横向依赖。
+- **`oc-play` / `oc-export` / `oc-generate` / `oc-analytics` 是领域能力 crate**，被 `oc-mcp` 组合，互不横向依赖。
 
 ## 6. 核心架构模式（从 openpencil 借鉴）
 
@@ -142,6 +177,7 @@ agent 是主要用户，所以能力先长成 MCP 工具，CLI 复用同一套�
 | 5 | typed error enum，禁 `Result<_, String>` | 错误文案是 agent 的 API | clippy 自定义 lint / review |
 | 6 | `oc-cli` 不含业务逻辑 | 能力单一事实源在 `oc-mcp` | `tools/check-cli-thin.sh`（行数/依赖门禁） |
 | 7 | 单文件 ≤ 800 行 | agent 和人类都按文件导航 | `tools/check-file-size.sh` |
+| 8 | 学习记录 append-only，只增不改 | 行为分析的审计性；内容更新后旧记录仍可解释 | `oc-format` 只暴露追加写 API（无 update/delete）+ 测试 |
 
 ### 6.6 沙箱脚本能力（v0.2 候选，照抄 openpencil `script_runner.rs` 思路）
 
@@ -180,7 +216,7 @@ opencourse open <file.cr>                                  # 进入交互（上�
 opencourse mcp                                             # 启动 MCP server (stdio)
 ```
 
-MCP 工具与 CLI 一一对应：`course_create`、`course_outline`、`course_scene_*`、`course_validate`、`course_export`、`teach_next`、`teach_goto`、`tutor_ask`。工具总数用精确断言测试守住（openpencil 对 123+37 个工具就是这么做的）。
+MCP 工具与 CLI 一一对应：`course_create`、`course_outline`、`course_scene_*`、`course_validate`、`course_export`、`teach_next`、`teach_goto`、`tutor_ask`、`analytics_report`。工具总数用精确断言测试守住（openpencil 对 123+37 个工具就是这么做的）。
 
 ## 10. MVP 范围
 
@@ -191,6 +227,8 @@ MCP 工具与 CLI 一一对应：`course_create`、`course_outline`、`course_sc
 - 生成管线：outline → slide-content / quiz-content → actions，带校验/修复重试
 - 导出：自包含 html（viewer bundle 内嵌）
 - tutor 问答（课程上下文 + runtime 记录）
+- 学习记录：session / scene_visit / playback / chat / quiz_attempt 事件 append-only 写入 `runtime/`
+- 行为分析报告 `analytics_report`：完成度 / 投入度 / 掌握度 / 参与度
 - MCP server + 薄壳 CLI
 
 **缓做 / 不做：**
@@ -222,6 +260,6 @@ MCP 工具与 CLI 一一对应：`course_create`、`course_outline`、`course_sc
 - **M0** — 骨架 + `oc-dsl` + `oc-format`：文档模型、`.cr` 读写、validate/normalize/migrate，用 OpenMAIC 真实课堂 JSON 做兼容测试
 - **M1** — `oc-generate`：create/outline/scene regen，产出可通过校验的课程
 - **M2** — viewer bundle + `oc-export` html + `oc-play` 播放（字幕模式）
-- **M3** — tutor + runtime 记录
-- **M4** — `oc-mcp` 工具面打磨 + CI/分发（GitHub Releases）
+- **M3** — tutor + runtime 学习记录写入
+- **M4** — `oc-analytics` 行为分析报告 + `oc-mcp` 工具面打磨 + CI/分发（GitHub Releases）
 - **v0.2** — pptx 导出、TTS、沙箱脚本 `batch_prepare`

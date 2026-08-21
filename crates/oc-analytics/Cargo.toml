@@ -1,0 +1,11 @@
+[package]
+name = "oc-analytics"
+description = "Learning-behavior analytics over .cr runtime records: completion, engagement, mastery, participation."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+
+[dependencies]
+oc-dsl = { path = "../oc-dsl" }
+oc-format = { path = "../oc-format" }

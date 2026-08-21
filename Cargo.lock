@@ -3,6 +3,14 @@
 version = 4
 
 [[package]]
+name = "oc-analytics"
+version = "0.1.0"
+dependencies = [
+ "oc-dsl",
+ "oc-format",
+]
+
+[[package]]
 name = "oc-cli"
 version = "0.1.0"
 dependencies = [
@@ -38,6 +46,7 @@ dependencies = [
 name = "oc-mcp"
 version = "0.1.0"
 dependencies = [
+ "oc-analytics",
  "oc-dsl",
  "oc-export",
  "oc-format",
