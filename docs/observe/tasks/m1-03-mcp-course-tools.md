@@ -2,7 +2,7 @@
 
 ## 状态
 
-in_progress
+completed
 
 ## 目标
 
@@ -83,3 +83,9 @@ L3（跨 generate/format 组合和持久化事务边界）。
 
 报告工具清单、command/apply 边界、manifest 更新语义、无副作用证据及全量测试结果；
 不得提交或 push，除非用户另行授权。
+
+## 完成证据（2026-08-22）
+
+- `course_create` 返回 command，apply 后可 reload 且包含 prompt snapshots；outline 是稳定、只读操作。
+- scene regeneration 在 clone 上 apply，保留源容器，目标 scene revision 与 manifest revision 各加一，并追加 history。
+- 通过 `cargo test -p oc-mcp course_ --offline`（4 passed）及 workspace fmt/build/check/test/clippy、5/5 边界门禁。

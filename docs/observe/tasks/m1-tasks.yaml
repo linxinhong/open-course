@@ -44,20 +44,22 @@ tasks:
   - id: M1-03
     title: Implement MCP course create, outline, and regeneration commands
     card: m1-03-mcp-course-tools.md
-    status: in_progress
+    status: completed
     dependencies: [M1-02]
     risk_level: L3
     result:
       owner: codex
       attempts: 0
-      completed_at: null
-      evidence: []
+      completed_at: 2026-08-22T11:00:00+08:00
+      evidence:
+        - cargo test -p oc-mcp course_ --offline (4 passed)
+        - cargo fmt/build/check/test/clippy --offline and tools/check-all.sh (pass)
       follow_up_candidates: []
 
   - id: M1-04
     title: Expose CLI and prove generation-chain acceptance
     card: m1-04-cli-integration-acceptance.md
-    status: pending
+    status: ready
     dependencies: [M1-03]
     risk_level: L3
     result:
