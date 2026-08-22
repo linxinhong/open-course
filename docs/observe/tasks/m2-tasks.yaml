@@ -2,7 +2,7 @@ version: 1
 
 feature:
   title: M2 minimal agent MCP integration
-  status: pending
+  status: in_progress
   architecture: m2-architecture.md
   external_dependency: M1-04
 
@@ -62,20 +62,32 @@ tasks:
   - id: M2-02
     title: Bridge MCP calls to course commands and atomic files
     card: m2-02-course-tool-bridge.md
-    status: ready
+    status: done
     dependencies: [M2-01]
     risk_level: L3
     result:
-      owner: null
-      attempts: 0
-      completed_at: null
-      evidence: []
+      owner: codex
+      attempts: 1
+      completed_at: 2026-08-22T17:40:44+08:00
+      evidence:
+        - type: command
+          check: cargo test -p oc-mcp mcp_course_tool --offline
+          status: pass
+          summary: 8 passed; real dispatch, rollback, preservation, future-version rejection, and stdio lifecycle.
+        - type: assertion
+          check: opencourse mcp real stdio smoke
+          status: pass
+          summary: initialize, course_create, course_validate, and shutdown produced JSON-RPC frames and a valid .cr.
+        - type: command
+          check: cargo check/test/clippy --workspace --offline, fmt, check-all, cargo deny
+          status: pass
+          summary: 143 workspace tests passed; all local gates passed.
       follow_up_candidates: []
 
   - id: M2-03
     title: Prove agent-facing integration and document setup
     card: m2-03-agent-acceptance.md
-    status: pending
+    status: ready
     dependencies: [M2-02]
     risk_level: L3
     result:

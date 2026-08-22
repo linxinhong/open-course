@@ -3,7 +3,8 @@
 use std::{fs, path::Path, process::ExitCode};
 
 use oc_mcp::{
-    Container, CourseGetRequest, CourseOperation, CourseToolError, CourseTools, FormatError, Stage,
+    Container, CourseGetRequest, CourseOperation, CourseToolError, CourseTools, FileHost,
+    FormatError, McpServer, Stage,
 };
 use thiserror::Error;
 
@@ -17,8 +18,18 @@ opencourse mcp <file.cr>";
 enum CliError {
     #[error("opencourse: {0}")]
     Usage(&'static str),
-    #[error("opencourse: file operation failed")]
-    Io(#[from] std::io::Error),
+    #[error("opencourse: failed to {action} {path}: {source}")]
+    Io {
+        action: &'static str,
+        path: String,
+        #[source]
+        source: std::io::Error,
+    },
+    #[error("opencourse: MCP stdio server failed: {source}")]
+    McpStdio {
+        #[source]
+        source: std::io::Error,
+    },
     #[error("opencourse: invalid course file")]
     Format(#[from] FormatError),
     #[error("opencourse: invalid JSON input in {path}")]
@@ -53,13 +64,19 @@ fn run(args: Vec<String>) -> Result<String, CliError> {
         Some("get") => get(&args[1..]),
         Some("apply") => apply(&args[1..]),
         Some("validate") if args.len() == 2 => validate(&args[1]),
-        // Discoverable now; the stdio file host arrives with the M2-02
-        // course bridge, so no target is accepted yet.
-        Some("mcp") => Err(CliError::Usage(
-            "mcp <file.cr> (stdio server; the course bridge lands with M2-02)",
-        )),
+        Some("mcp") => mcp(&args[1..]),
         _ => Err(CliError::Usage("use --help for authoring commands")),
     }
+}
+
+fn mcp(args: &[String]) -> Result<String, CliError> {
+    let [path] = args else {
+        return Err(CliError::Usage("mcp <file.cr>"));
+    };
+    let server = McpServer::new();
+    let mut host = FileHost::new(path);
+    oc_mcp::serve_stdio(&server, &mut host).map_err(|source| CliError::McpStdio { source })?;
+    Ok(String::new())
 }
 
 fn create(args: &[String]) -> Result<String, CliError> {
@@ -83,7 +100,7 @@ fn create(args: &[String]) -> Result<String, CliError> {
     if !force && Path::new(output).exists() {
         return Err(CliError::Usage("target exists; pass --force to replace it"));
     }
-    let stage: Stage = read_json(stage_path)?;
+    let stage: Stage = read_json(stage_path, "read stage JSON")?;
     let bytes = CourseTools::new().course_create(stage)?.apply()?.save()?;
     atomic_write(output, &bytes)?;
     Ok(serde_json::json!({ "path": output, "revision": 1 }).to_string())
@@ -122,7 +139,7 @@ fn apply(args: &[String]) -> Result<String, CliError> {
             ))
         }
     };
-    let operations: Vec<CourseOperation> = read_json(operations_path)?;
+    let operations: Vec<CourseOperation> = read_json(operations_path, "read operations JSON")?;
     let container = load(path)?;
     let affected: Vec<String> = operations
         .iter()
@@ -154,14 +171,21 @@ fn validate(path: &str) -> Result<String, CliError> {
 }
 
 fn load(path: &str) -> Result<Container, CliError> {
-    Ok(Container::load(&fs::read(path)?)?)
+    Ok(Container::load(&read_file(path, "read course file")?)?)
 }
 
-fn read_json<T: serde::de::DeserializeOwned>(path: &str) -> Result<T, CliError> {
-    serde_json::from_slice(&fs::read(path)?).map_err(|source| CliError::Json {
+fn read_json<T: serde::de::DeserializeOwned>(
+    path: &str,
+    action: &'static str,
+) -> Result<T, CliError> {
+    serde_json::from_slice(&read_file(path, action)?).map_err(|source| CliError::Json {
         path: path.into(),
         source,
     })
+}
+
+fn read_file(path: &str, action: &'static str) -> Result<Vec<u8>, CliError> {
+    fs::read(path).map_err(|source| file_error(action, Path::new(path), source))
 }
 
 fn parse_scene_ids(args: &[String]) -> Result<Vec<String>, CliError> {
@@ -188,9 +212,21 @@ fn atomic_write(path: &str, bytes: &[u8]) -> Result<(), CliError> {
             .and_then(|name| name.to_str())
             .unwrap_or("opencourse")
     ));
-    fs::write(&temp, bytes)?;
-    fs::rename(temp, target)?;
+    fs::write(&temp, bytes)
+        .map_err(|source| file_error("write temporary course file for", target, source))?;
+    if let Err(source) = fs::rename(&temp, target) {
+        let _ = fs::remove_file(&temp);
+        return Err(file_error("replace course file", target, source));
+    }
     Ok(())
+}
+
+fn file_error(action: &'static str, path: &Path, source: std::io::Error) -> CliError {
+    CliError::Io {
+        action,
+        path: path.display().to_string(),
+        source,
+    }
 }
 
 fn render_error(error: &CliError) -> String {
@@ -246,6 +282,74 @@ mod tests {
     #[test]
     fn missing_command_is_a_stable_usage_error() {
         assert!(matches!(run(vec![]), Err(CliError::Usage(_))));
+    }
+
+    #[test]
+    fn missing_file_errors_name_the_action_and_path_without_side_effects() {
+        let dir = test_dir();
+        let missing_stage = dir.join("missing-stage.json");
+        let course_path = dir.join("course.cr");
+        let error = run(vec![
+            "create".into(),
+            "--stage".into(),
+            missing_stage.display().to_string(),
+            "-o".into(),
+            course_path.display().to_string(),
+        ])
+        .unwrap_err();
+        assert_file_error(&error, "read stage JSON", &missing_stage);
+        assert!(!course_path.exists());
+
+        let stage_path = dir.join("stage.json");
+        std::fs::write(
+            &stage_path,
+            include_str!("../../oc-dsl/tests/fixtures/dsl/stage.json"),
+        )
+        .unwrap();
+        run(vec![
+            "create".into(),
+            "--stage".into(),
+            stage_path.display().to_string(),
+            "-o".into(),
+            course_path.display().to_string(),
+        ])
+        .unwrap();
+        let before = std::fs::read(&course_path).unwrap();
+
+        let missing_operations = dir.join("missing-operations.json");
+        let error = run(vec![
+            "apply".into(),
+            course_path.display().to_string(),
+            "--operations".into(),
+            missing_operations.display().to_string(),
+        ])
+        .unwrap_err();
+        assert_file_error(&error, "read operations JSON", &missing_operations);
+        assert_eq!(std::fs::read(&course_path).unwrap(), before);
+
+        let empty_operations = dir.join("empty-operations.json");
+        std::fs::write(&empty_operations, "[]").unwrap();
+        let missing_course = dir.join("missing-course.cr");
+        let error = run(vec![
+            "apply".into(),
+            missing_course.display().to_string(),
+            "--operations".into(),
+            empty_operations.display().to_string(),
+        ])
+        .unwrap_err();
+        assert_file_error(&error, "read course file", &missing_course);
+        assert!(!missing_course.exists());
+
+        std::fs::remove_dir_all(dir).unwrap();
+    }
+
+    fn assert_file_error(error: &CliError, action: &str, path: &std::path::Path) {
+        let message = error.to_string();
+        assert!(message.contains(action), "missing action in {message:?}");
+        assert!(
+            message.contains(&path.display().to_string()),
+            "missing path in {message:?}"
+        );
     }
 
     #[test]

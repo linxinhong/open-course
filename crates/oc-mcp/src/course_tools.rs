@@ -54,8 +54,14 @@ pub enum CourseGetResult {
 #[derive(Debug, Clone, PartialEq, Deserialize)]
 #[serde(tag = "op", rename_all = "snake_case")]
 pub enum CourseOperation {
-    AddScene { scene: Scene },
-    ReplaceScene { scene_id: String, scene: Scene },
+    AddScene {
+        scene: Scene,
+    },
+    ReplaceScene {
+        #[serde(rename = "sceneId", alias = "scene_id")]
+        scene_id: String,
+        scene: Scene,
+    },
 }
 
 impl CourseOperation {

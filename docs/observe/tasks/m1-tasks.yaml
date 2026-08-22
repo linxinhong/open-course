@@ -77,3 +77,69 @@ tasks:
         - Real binary smoke create/get/validate passed without Provider environment variables.
         - Blocked only on push authorization and current-change GitHub three-platform CI evidence.
       follow_up_candidates: []
+
+  - id: M1-05
+    title: Make CLI file failures actionable
+    card: m1-05-cli-file-diagnostics.md
+    status: done
+    dependencies: []
+    risk_level: L2
+    goal: >
+      Make command-line failures caused by missing, unreadable, or unwritable files
+      identify the failed file operation and caller-supplied path without changing
+      authoring semantics.
+    scope:
+      in:
+        - CLI file-read, course-load, temporary-write, and atomic-replace diagnostics
+        - CLI regression tests and minimal usage documentation
+      out:
+        - Course DSL or container format changes
+        - Automatic generation of Stage or Scene input files
+        - MCP stdio transport or model/provider integration
+    constraints:
+      - Keep oc-cli a thin file/argument bridge over oc-mcp.
+      - Preserve typed errors and atomic-save behavior.
+      - Do not expose file contents, environment values, or credentials in errors.
+    forbidden:
+      - Do not hide OS I/O causes behind one generic message.
+      - Do not add fallback fixtures or silently create missing inputs.
+      - Do not weaken validation or overwrite protection to make examples succeed.
+    acceptance:
+      - type: command
+        run: cargo test -p oc-cli --offline
+      - type: assertion
+        expect: Missing stage, operations, and course paths report operation plus path; no target course is created or changed.
+      - type: assertion
+        expect: README distinguishes user-supplied Stage/operations files from artifacts produced by open-course.
+      - type: command
+        run: cargo check --workspace --offline
+      - type: command
+        run: cargo clippy --workspace --offline -- -D warnings
+      - type: command
+        run: cargo fmt --all --check
+      - type: command
+        run: tools/check-all.sh
+    investigation_hints:
+      - crates/oc-cli/src/main.rs error conversion, load/read_json, and atomic_write
+      - README CLI examples
+    escalation_conditions:
+      - A safe cross-platform diagnostic requires changing the public oc-format error contract.
+      - Retaining an atomic replacement error requires a filesystem behavior not supported on a target platform.
+    result:
+      owner: codex
+      attempts: 1
+      completed_at: 2026-08-22T17:40:44+08:00
+      evidence:
+        - type: command
+          check: cargo test -p oc-cli --offline
+          status: pass
+          summary: 6 passed, including missing Stage/operations/course regression coverage.
+        - type: assertion
+          check: Missing input errors identify action and caller path
+          status: pass
+          summary: Real binary reports failed to read stage JSON plus path and OS source; no course file is created.
+        - type: command
+          check: cargo check/test/clippy --workspace --offline, fmt, check-all, cargo deny
+          status: pass
+          summary: 143 workspace tests passed; all local gates passed.
+      follow_up_candidates: []

@@ -9,8 +9,8 @@
 - 实现状态：M0 的 DSL/容器/runtime 实现与集成链已完成；M0-01 的“真实上游课堂
   fixture”验收因上游未提供独立 fixture 而不适用，项目 fixture 已明确分类和固定哈希；
   M1-01～03 的内置 LLM 探索实现已被 Agent-owned 架构决策取代；M1-04 已建立
-  create/get/apply/validate，并移除 `oc-generate` 与发布路径中的 Provider。M2 Agent MCP 任务已按
-  OpenPencil snapshot-command-apply 模式重写，等待 M1-04；M3–M4 未启动。
+  create/get/apply/validate，并移除 `oc-generate` 与发布路径中的 Provider。M2-01/02 已实现
+  标准 stdio wire 与原子文件 host，M2-03 已 ready，等待黑盒 Agent 验收；M3–M4 未启动。
 
 ## 已有内容
 
@@ -29,7 +29,7 @@
 
 ## 未完成
 
-- M1-04 当前变更的 GitHub 三平台 CI 证据；M2～M4 能力。
+- M1-04 当前变更的 GitHub 三平台 CI 证据；M2-03 黑盒 Agent 验收；M3～M4 能力。
 
 ## 当前风险
 
@@ -43,8 +43,8 @@
 ## 下一步建议
 
 1. 获得 push 授权后取得当前 M1-04 的 GitHub 三平台 CI 证据并标 done。
-2. 刷新 M2-01，固定标准 MCP stdio 生命周期与四工具 schema。
-3. 按 M2-01 → 02 → 03 推进；最终以真实 stdio transcript 验收 Agent 调用。
+2. 执行 M2-03，以真实 stdio transcript 验收 Agent 调用并补齐接入文档。
+3. M2 完成后再按任务卡拆分 M3 runtime/tutor。
 
 ## 最近验证结果
 
@@ -59,3 +59,4 @@
 | 2026-08-22 | M1-01 离线验证 | 通过 | fmt、check、108 tests、M1-01 clippy、build、5/5 门禁 |
 | 2026-08-22 | `cargo deny check` | 环境阻塞 | 代理 `127.0.0.1:1087` 不可达，缺少目标平台缓存 |
 | 2026-08-22 | M1-04 Agent-owned authoring | 本地通过 | 128 tests、fmt/build/check/clippy、5/5、cargo-deny、CLI smoke |
+| 2026-08-22 | M1-05 + M2-02 | 本地通过 | 143 tests、真实 CLI/MCP smoke、fmt/check/clippy、5/5、cargo-deny |

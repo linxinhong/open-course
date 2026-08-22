@@ -18,6 +18,7 @@
 //! The total tool count is pinned by an exact-assertion test.
 
 pub mod course_tools;
+pub mod host;
 pub mod schemas;
 pub mod server;
 pub mod stdio;
@@ -27,6 +28,7 @@ pub use course_tools::{
     CourseGetRequest, CourseGetResult, CourseIssue, CourseOperation, CourseToolError, CourseTools,
     CourseValidation, M1_TOOL_NAMES,
 };
+pub use host::FileHost;
 pub use oc_dsl::{Scene, Stage};
 pub use oc_format::Container;
 pub use oc_format::FormatError;

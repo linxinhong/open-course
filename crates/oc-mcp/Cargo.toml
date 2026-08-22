@@ -15,3 +15,6 @@ oc-export = { path = "../oc-export" }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 thiserror = "2"
+
+[dev-dependencies]
+zip = { version = "2", default-features = false, features = ["deflate"] }

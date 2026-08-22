@@ -38,6 +38,8 @@ M0-06 工程门禁（可独立并行） ─────────────�
 ```text
 M1-01~03 内置生成探索（已完成，现被架构决策取代）
   → M1-04 Agent-owned create/get/apply/validate
+
+M1-05 CLI 文件错误可诊断（可独立领取）
 ```
 
 | ID | 任务 | 状态 | 前置 | 主要所有权 |
@@ -46,6 +48,7 @@ M1-01~03 内置生成探索（已完成，现被架构决策取代）
 | M1-02 | [实现课程生成与 Scene 重生成状态机](m1-02-generation-pipeline.md) | Completed | M1-01 | `oc-generate` pipeline/prompt |
 | M1-03 | [实现课程创建、查看与重生成命令层](m1-03-mcp-course-tools.md) | Completed（探索实现） | M1-02 | `oc-mcp` 与必要 format 接缝 |
 | M1-04 | [切换为 Agent-owned authoring 并完成离线验收](m1-04-cli-integration-acceptance.md) | Blocked（仅待远端 CI） | M1-03 | `oc-mcp` authoring、`oc-cli`、依赖清理 |
+| M1-05 | [让 CLI 文件错误可诊断](m1-05-cli-file-diagnostics.md) | Done | 无（基于已提交 CLI） | `oc-cli` I/O 错误、回归测试、使用说明 |
 
 M1 的领取状态、验证证据和依赖刷新以 `m1-tasks.yaml` 为单一来源；README 仅作为人工索引。
 
@@ -59,9 +62,9 @@ M2-01 MCP stdio/wire 契约
 
 | ID | 任务 | 状态 | 前置 | 主要所有权 |
 |---|---|---|---|---|
-| M2-01 | [建立 MCP stdio 生命周期与四工具契约](m2-01-stdio-contract.md) | Pending | M1-04 | `oc-mcp` wire/server contract |
-| M2-02 | [桥接 MCP 调用、课程命令与原子文件](m2-02-course-tool-bridge.md) | Pending | M2-01 | `oc-mcp` handlers/apply |
-| M2-03 | [执行 Agent 接入验收并编写配置说明](m2-03-agent-acceptance.md) | Pending | M2-02 | `oc-cli` stdio entry、黑盒测试/文档 |
+| M2-01 | [建立 MCP stdio 生命周期与四工具契约](m2-01-stdio-contract.md) | Done | 无 | `oc-mcp` wire/server contract |
+| M2-02 | [桥接 MCP 调用、课程命令与原子文件](m2-02-course-tool-bridge.md) | Done | M2-01 | `oc-mcp` handlers/apply |
+| M2-03 | [执行 Agent 接入验收并编写配置说明](m2-03-agent-acceptance.md) | Ready | M2-02 | `oc-cli` stdio entry、黑盒测试/文档 |
 
 M2 的状态与证据以 `m2-tasks.yaml` 为单一来源。
 

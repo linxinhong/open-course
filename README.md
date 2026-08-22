@@ -33,6 +33,17 @@ opencourse validate quantum-basics.cr
 已有目标文件默认不会被覆盖；需要覆盖时显式传入 `--force`。一批 operations 要么全部
 通过并原子写入，要么完全不落地。模型与凭据属于调用 Agent，open-course 不读取它们。
 
+`stage.json` 与 `scenes.json` 都是调用方提供的输入文件，CLI 不会替你生成它们；相对路径按
+执行命令时的当前目录解析。开发时若从 `target/debug` 运行编译产物，可先验证 Stage 输入：
+
+```bash
+./opencourse create \
+  --stage ../../crates/oc-dsl/tests/fixtures/dsl/stage.json \
+  -o course.cr
+```
+
+文件读取或保存失败时，CLI 会显示失败动作、目标路径和操作系统原因；不会回显文件内容。
+
 `scenes.json` 是操作数组；`scene` 使用完整的课程 DSL Scene 对象：
 
 ```json

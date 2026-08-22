@@ -13,6 +13,8 @@
 - OpenPencil 的对应边界是：`batch_get` 定向读取，`batch_design` 基于快照校验并返回
   command，host 再 apply；`lint_document` 返回结构化问题；CLI 只映射 MCP。
 - `oc-mcp` 继续作为逻辑中心，CLI 和后续 stdio MCP 复用同一 command/apply 语义。
+- CLI 当前把底层 I/O 失败折叠为同一条文本，Agent 和人类无法区分缺少输入、无法读取、无法
+  创建临时文件或原子替换失败。
 
 ## Global Constraints
 
@@ -25,6 +27,8 @@
   模拟和校验，任一操作失败则整批无 command、无文件变更。
 - 写工具保持 `&self -> outcome + command`；host/CLI 只在成功后 apply 并原子保存。
 - 校验问题返回稳定的 operation index/code/path/message，供 Agent 修正后重试。
+- CLI 文件错误必须同时表达失败动作和调用方给出的目标路径；底层 OS 原因只作为 source 显示，
+  不回显文件内容或凭据。
 - M0 格式版本、unknown-field preservation、runtime append-only 契约保持兼容。
 
 ## Forbidden

@@ -2,7 +2,7 @@
 
 ## 状态
 
-pending（依赖 M2-01）
+done
 
 ## 目标
 
@@ -46,4 +46,8 @@ L3。
 
 ## 交付
 
-报告四工具结果、事务回滚与保留性证据；未经授权不提交或 push。
+真实 dispatch/stdio 文件 host 测试覆盖 create/get/apply/validate、两项 batch 回滚、replace
+保留 runtime/unknown fields/asset/其他 Scene、未来版本拒写与 EOF/shutdown，
+`cargo test -p oc-mcp mcp_course_tool --offline` 8 通过。真实 `opencourse mcp <file.cr>`
+smoke 已完成 initialize → create → validate → shutdown 并写出合法 `.cr`；workspace 全量
+143 测试、check/clippy/fmt、边界脚本和 cargo-deny 均通过。
