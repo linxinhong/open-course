@@ -2,7 +2,7 @@
 
 ## 状态
 
-pending（依赖 M1-02）
+in_progress
 
 ## 目标
 

@@ -104,6 +104,28 @@ pub struct Container {
 }
 
 impl Container {
+    /// Create a new writable container from a fully validated course.
+    pub fn from_course(manifest: Manifest, course: &Course) -> FormatResult<Self> {
+        if !course.validate().valid {
+            return Err(FormatError::InvalidJson {
+                entry: STAGE_ENTRY.to_string(),
+                message: "course failed DSL validation".to_string(),
+            });
+        }
+        let mut container = Self {
+            manifest_raw: serde_json::to_value(&manifest)?,
+            manifest,
+            stage_raw: serde_json::to_value(&course.stage)?,
+            scenes: Vec::new(),
+            entries: Vec::new(),
+            runtime_baseline: BTreeMap::new(),
+            limits: Limits::default(),
+        };
+        for scene in &course.scenes {
+            container.set_scene(scene)?;
+        }
+        Ok(container)
+    }
     /// Load a `.cr` container from an in-memory byte slice.
     pub fn load(bytes: &[u8]) -> FormatResult<Self> {
         Self::load_with_limits(bytes, Limits::default())

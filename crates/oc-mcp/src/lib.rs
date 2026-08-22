@@ -9,3 +9,8 @@
 //!   half-mutated document (workspace `CLAUDE.md` invariant 2).
 //!
 //! The total tool count is pinned by an exact-assertion test.
+
+pub mod course_tools;
+
+#[cfg(test)]
+mod course_tools_tests;

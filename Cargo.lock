@@ -567,6 +567,7 @@ dependencies = [
  "oc-format",
  "oc-generate",
  "oc-play",
+ "thiserror",
 ]
 
 [[package]]

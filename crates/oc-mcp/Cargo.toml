@@ -13,3 +13,4 @@ oc-generate = { path = "../oc-generate" }
 oc-play = { path = "../oc-play" }
 oc-analytics = { path = "../oc-analytics" }
 oc-export = { path = "../oc-export" }
+thiserror = "2"

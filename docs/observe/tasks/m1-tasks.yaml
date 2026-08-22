@@ -44,11 +44,11 @@ tasks:
   - id: M1-03
     title: Implement MCP course create, outline, and regeneration commands
     card: m1-03-mcp-course-tools.md
-    status: ready
+    status: in_progress
     dependencies: [M1-02]
     risk_level: L3
     result:
-      owner: null
+      owner: codex
       attempts: 0
       completed_at: null
       evidence: []
