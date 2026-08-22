@@ -120,8 +120,8 @@ open-course/
 ├── rust-toolchain.toml     # pin channel = "1.90" + rustfmt/clippy
 ├── rustfmt.toml            # edition 2021, max_width 100
 ├── deny.toml               # cargo-deny：许可白名单 + bans
-├── CLAUDE.md               # 文档入口：命令 + crate map + key invariants
-├── AGENTS.md               # 薄壳，引用 CLAUDE.md
+├── AGENTS.md               # canonical 规范：命令 + crate map + key invariants + agent 工作约定
+├── CLAUDE.md               # 薄壳，引用 AGENTS.md
 ├── RELEASE_NOTES/          # 每版一个 vX.Y.Z.md，叙事性而非流水账
 ├── docs/                   # 只放跨版本专题（格式规范、安全），架构文档放 crates/CLAUDE.md
 ├── tools/                  # 边界检查脚本（check-*.sh），全部进 CI
@@ -189,8 +189,8 @@ agent 是主要用户，所以能力先长成 MCP 工具，CLI 复用同一套�
 - **workspace 依赖管理**：`members = ["crates/*"]` glob（新增 crate 不改清单）；`default-members = ["crates/oc-cli"]`（裸 `cargo build` 只编可发布产物）；`workspace.dependencies` 刻意留白并注释黑名单（tokio/reqwest 等不进 workspace deps，防止契约 crate 误引入 IO 依赖）
 - **版本单一事实源**：根 `Cargo.toml` 的 `[workspace.package].version`，`tools/check-version-sync.sh` 校验传播
 - **CI**：fmt → build → test → clippy `-D warnings` → 边界脚本 → cargo-deny，三 OS 矩阵；release 由 tag `v*` 驱动，产出各平台预编译二进制
-- **提交**：Conventional Commits，scope 白名单（`dsl`/`format`/`generate`/`play`/`export`/`mcp`/`cli`），subject 英文祈使句；源码注释一律英文
-- **文档**：`CLAUDE.md` 是入口；`crates/CLAUDE.md` 是 canonical 架构文档（crate map + invariants + 「加逻辑前先查这张表」）；`docs/` 只放跨版本专题（`.cr` 格式规范放这里）；文档漂移当显式状态管理——过时段落标注新旧路径映射，不静默烂掉
+- **提交**：Conventional Commits，scope 白名单（`dsl`/`format`/`generate`/`play`/`analytics`/`export`/`mcp`/`cli`/`docs`/`ci`），subject 英文祈使句；源码注释一律英文
+- **文档**：`AGENTS.md` 是 canonical 规范（命令 + crate map + invariants + agent 工作约定）；`CLAUDE.md` 是指向它的薄壳；`crates/CLAUDE.md` 是 canonical 架构文档（crate map + invariants + 「加逻辑前先查这张表」）；`docs/` 只放跨版本专题（`.cr` 格式规范放这里）；文档漂移当显式状态管理——过时段落标注新旧路径映射，不静默烂掉
 - **Release notes**：`RELEASE_NOTES/vX.Y.Z.md` 每版一个文件，叙事性写「发生了什么/根因/怎么防」
 
 ## 8. 移植 vs 重写（对 OpenMAIC）
