@@ -3,3 +3,8 @@
 //! `@openmaic/generation` (embedded via `include_str!`), and an explicit
 //! state machine replacing the original LangGraph orchestration, with a
 //! validate/repair retry loop against `oc-dsl`.
+
+pub mod provider;
+
+#[cfg(test)]
+mod provider_tests;
