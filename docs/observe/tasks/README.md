@@ -1,12 +1,12 @@
-# M0 Development Task Cards
+# Development Task Cards
 
 ## 使用方式
 
-本目录是当前可交给其他 agent 的 M0 开发任务包。每个 agent 开工前必须读取
+本目录是可交给其他 agent 的开发任务包。每个 agent 开工前必须读取
 `AGENTS.md`、`docs/design.md`、`docs/observe/current-state.md` 和自己的任务卡。
 
-任务卡只描述 M0。M1–M4 暂不拆成开发卡，因为它们依赖尚未固化的 DSL、manifest、
-错误类型和容器 API；现在细拆会让多个 agent 各自发明不兼容接口。
+M0 已完成。M1 的边界见 `m1-architecture.md`；四张 M1 卡覆盖 Provider、生成状态机、
+MCP 命令层和 CLI/集成验收。M2–M4 尚未拆卡。
 
 ## 依赖图
 
@@ -32,6 +32,24 @@ M0-06 工程门禁（可独立并行） ─────────────�
 | M0-06 | [补齐边界脚本与 CI 基线](m0-06-boundary-gates.md) | Completed | 无 | `tools/`、`.github/workflows/` |
 | M0-08 | [独立测试审计与回归加固](m0-08-test-hardening.md) | Completed | M0-03、04、05、06 | 各 crate 集成测试、测试矩阵 |
 | M0-07 | [执行 M0 集成与兼容验收](m0-07-integration-acceptance.md) | Completed | M0-08 | 最终跨 crate 冒烟、状态文档 |
+
+### M1
+
+```text
+M1-01 Provider 边界
+  → M1-02 生成/重生成状态机
+    → M1-03 MCP command/apply
+      → M1-04 CLI 与端到端验收
+```
+
+| ID | 任务 | 状态 | 前置 | 主要所有权 |
+|---|---|---|---|---|
+| M1-01 | [建立 LLM Provider 边界与首个生产适配器](m1-01-provider-contract.md) | Completed | M0 | `oc-generate` Provider/transport |
+| M1-02 | [实现课程生成与 Scene 重生成状态机](m1-02-generation-pipeline.md) | in_progress | M1-01 | `oc-generate` pipeline/prompt |
+| M1-03 | [实现课程创建、查看与重生成命令层](m1-03-mcp-course-tools.md) | pending | M1-02 | `oc-mcp` 与必要 format 接缝 |
+| M1-04 | [接通薄 CLI 并执行生成链验收](m1-04-cli-integration-acceptance.md) | pending | M1-03 | `oc-cli`、跨层测试/状态文档 |
+
+M1 的领取状态、验证证据和依赖刷新以 `m1-tasks.yaml` 为单一来源；README 仅作为人工索引。
 
 `Ready/Blocked` 是依赖状态，不表示任务已分配或正在开发。`Concurrent work observed`
 表示工作区已有重叠改动、但 owner/完成度未知，禁止重复分配。任务被领取后，由协调者

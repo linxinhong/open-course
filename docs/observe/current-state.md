@@ -3,10 +3,12 @@
 ## 当前版本与阶段
 
 - workspace 版本：`0.1.0`（证据：根 `Cargo.toml`）。
-- 设计阶段：M0（证据：`docs/design.md` §13）。
+- 设计阶段：M1-01 已完成，M1-02 已就绪（证据：
+  `docs/observe/tasks/m1-tasks.yaml`）。
 - 实现状态：M0 的 DSL/容器/runtime 实现与集成链已完成；M0-01 的“真实上游课堂
   fixture”验收因上游未提供独立 fixture 而不适用，项目 fixture 已明确分类和固定哈希；
-  M1–M4 未启动。
+  M1-01（Provider 边界）已完成；M1-02（生成状态机）正在实现，M1-03～04 pending；
+  M2–M4 未启动。
 
 ## 已有内容
 
@@ -25,7 +27,7 @@
 
 ## 未完成
 
-- 所有 M1–M4 能力。
+- M1-02～M4 能力；M1-01 仅等待依赖门禁在可联网环境重跑。
 - `cargo deny check` 本机验证（cargo-deny 工具可用性未确认）。
 - CI workflow 尚未在真实 GitHub runner 上运行过（本地仅验证 YAML 可解析）。
 
@@ -43,8 +45,9 @@
 
 ## 下一步建议
 
-1. 在具备正常 registry 的环境补跑 `cargo deny check`，并观察首次 GitHub CI。
-2. 开始 M1（`oc-generate`）任务卡，依赖 M0 的 DSL、容器、runtime 契约。
+1. 分配 M1-02，基于既有 Provider/transport/typed-error 边界实现生成状态机。
+2. 按 M1-02 → 03 → 04 顺序推进，后继卡不得提前各自发明接口。
+3. 在具备正常 registry 的环境补跑 `cargo deny check`，并观察首次 GitHub CI。
 
 ## 最近验证结果
 
@@ -56,6 +59,8 @@
 | 2026-08-21 | `cargo clippy --workspace --offline -- -D warnings` | 通过 | |
 | 2026-08-21 | `tools/check-all.sh` | 通过 | 5/5 边界脚本 |
 | 2026-08-21 | `cargo deny check` | 未执行 | 本机工具可用性未确认 |
+| 2026-08-22 | M1-01 离线验证 | 通过 | fmt、check、108 tests、M1-01 clippy、build、5/5 门禁 |
+| 2026-08-22 | `cargo deny check` | 环境阻塞 | 代理 `127.0.0.1:1087` 不可达，缺少目标平台缓存 |
 
 普通在线 Cargo 命令当前会尝试更新 `ustc` index，但本机代理
 `127.0.0.1:1087` 不可达。依赖已缓存时可用 `--offline` 做本地复核；CI 仍应使用正常

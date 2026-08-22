@@ -1,0 +1,65 @@
+version: 1
+
+feature:
+  title: M1 course generation
+  status: in_progress
+  architecture: m1-architecture.md
+
+tasks:
+  - id: M1-01
+    title: Establish LLM provider boundary and first production adapter
+    card: m1-01-provider-contract.md
+    status: completed
+    dependencies: []
+    risk_level: L3
+    result:
+      owner: codex
+      attempts: 0
+      completed_at: 2026-08-22T10:23:15+08:00
+      evidence:
+        - cargo test -p oc-generate provider --offline (3 passed)
+        - cargo check --workspace --offline
+        - cargo clippy -p oc-generate --all-targets --offline -- -D warnings
+        - cargo test --workspace --offline (108 passed)
+        - tools/check-all.sh (5/5) and cargo build --offline
+      follow_up_candidates:
+        - Run cargo deny check in an environment with registry access.
+
+  - id: M1-02
+    title: Implement course generation and scene regeneration state machine
+    card: m1-02-generation-pipeline.md
+    status: in_progress
+    dependencies: [M1-01]
+    risk_level: L3
+    result:
+      owner: codex
+      attempts: 0
+      completed_at: null
+      evidence: []
+      follow_up_candidates: []
+
+  - id: M1-03
+    title: Implement MCP course create, outline, and regeneration commands
+    card: m1-03-mcp-course-tools.md
+    status: pending
+    dependencies: [M1-02]
+    risk_level: L3
+    result:
+      owner: null
+      attempts: 0
+      completed_at: null
+      evidence: []
+      follow_up_candidates: []
+
+  - id: M1-04
+    title: Expose CLI and prove generation-chain acceptance
+    card: m1-04-cli-integration-acceptance.md
+    status: pending
+    dependencies: [M1-03]
+    risk_level: L3
+    result:
+      owner: null
+      attempts: 0
+      completed_at: null
+      evidence: []
+      follow_up_candidates: []
