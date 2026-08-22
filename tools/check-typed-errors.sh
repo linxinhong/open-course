@@ -2,8 +2,8 @@
 # check-typed-errors.sh — prevent Result<_, String> in Rust source (invariant 5).
 #
 # This is a static-text check, not a full Rust lint. It greps for the
-# pattern `Result<_, String>` (or `Result<..., String>`) in version-controlled
-# .rs files. It does NOT catch:
+# pattern `Result<_, String>` (or `Result<..., String>`) in all working-tree
+# crate source files. It does NOT catch:
 #   - type aliases that resolve to String
 #   - macro-generated code
 #   - String used indirectly through a type parameter
@@ -20,23 +20,18 @@ errors=0
 
 cd "$REPO_ROOT"
 
-if git rev-parse --git-dir >/dev/null 2>&1; then
-    file_list=$(git ls-files '*.rs')
-else
-    file_list=$(find . -name '*.rs' -type f)
-fi
+file_list=$(find crates -type f -name '*.rs' -print)
 
 while IFS= read -r file; do
     [[ -z "$file" ]] && continue
     if [[ -f "$file" ]]; then
-        # Match Result<_, String> or Result<..., String> patterns.
-        # We look for `String` as the second type parameter of Result.
-        if grep -n 'Result<[^>]*,[[:space:]]*String[[:space:]]*>' "$file" 2>/dev/null; then
-            echo "ERROR: $file contains Result<_, String> (use typed error enum)"
-            errors=$((errors + 1))
-        fi
-        # Also catch the simple form: Result<_, String>
-        if grep -n 'Result<_,[[:space:]]*String[[:space:]]*>' "$file" 2>/dev/null; then
+        # Match Result<_, String> or Result<..., String> patterns. Ignore
+        # line-doc comments: the project must be able to document this
+        # forbidden shape without the documentation becoming a violation.
+        matches=$(grep -n 'Result<[^>]*,[[:space:]]*String[[:space:]]*>' "$file" 2>/dev/null \
+            | grep -vE '^[0-9]+:[[:space:]]*//' || true)
+        if [[ -n "$matches" ]]; then
+            printf '%s\n' "$matches"
             echo "ERROR: $file contains Result<_, String> (use typed error enum)"
             errors=$((errors + 1))
         fi

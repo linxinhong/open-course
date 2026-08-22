@@ -13,27 +13,21 @@ on:
 
 env:
   CARGO_TERM_COLOR: always
-  # Keep the Rust version in sync with rust-toolchain.toml.
-  RUST_TOOLCHAIN: "1.90"
 
 jobs:
   # ── Build & test matrix (Linux, macOS, Windows) ─────────────────────────
   build-and-test:
-    name: ${{ matrix.os }} / rust ${{ matrix.toolchain }}
+    name: ${{ matrix.os }}
     runs-on: ${{ matrix.os }}
     strategy:
       fail-fast: false
       matrix:
         os: [ubuntu-latest, macos-latest, windows-latest]
-        toolchain: ["1.90"]
     steps:
       - uses: actions/checkout@v4
 
       - name: Install Rust toolchain
         uses: dtolnay/rust-toolchain@master
-        with:
-          toolchain: ${{ matrix.toolchain }}
-          components: rustfmt, clippy
 
       - name: Cache Cargo home
         uses: actions/cache@v4
@@ -49,9 +43,9 @@ jobs:
         uses: actions/cache@v4
         with:
           path: target
-          key: ${{ runner.os }}-target-${{ matrix.toolchain }}-${{ hashFiles('**/Cargo.lock') }}
+          key: ${{ runner.os }}-target-${{ hashFiles('**/Cargo.lock') }}
           restore-keys: |
-            ${{ runner.os }}-target-${{ matrix.toolchain }}-
+            ${{ runner.os }}-target-
 
       - name: Check formatting
         run: cargo fmt --check
