@@ -8,10 +8,11 @@
 //! the document line (`dslVersion`).
 //!
 //! The runners are pure and fail-loud: they never mutate their input, never
-//! silently downgrade a newer document, and throw typed [`VersionError`]s on
-//! corrupt envelopes (malformed stamp, ambiguous cross-line envelope, or an
-//! unstamped object on the no-epoch runtime line). A non-object is not a
-//! migratable aggregate and is returned unchanged.
+//! touch a newer-stamped document (refusing with a typed error instead), and
+//! throw typed [`VersionError`]s on corrupt envelopes (malformed stamp,
+//! ambiguous cross-line envelope, or an unstamped object on the no-epoch
+//! runtime line). A non-object is not a migratable aggregate and is returned
+//! unchanged.
 
 use std::cmp::Ordering;
 
@@ -239,9 +240,18 @@ fn run_ladder(
 
     let mut version = version_of(doc, key, other_key, legacy_version)?;
 
-    // Already current, or written ahead of us — leave the document as-is.
-    if compare_versions(&version, target) != Ordering::Less {
-        return Ok(doc.clone());
+    // Already current: idempotent no-op. Written ahead of us: refuse - handing
+    // the document back untouched would let a caller persist a future-stamped
+    // document through a "migration" call.
+    match compare_versions(&version, target) {
+        Ordering::Equal => return Ok(doc.clone()),
+        Ordering::Greater => {
+            return Err(VersionError::NewerThanTarget {
+                found: version,
+                target: target.to_string(),
+            })
+        }
+        Ordering::Less => {}
     }
 
     let mut current = doc.clone();
@@ -275,8 +285,9 @@ fn run_ladder(
 /// Migrate a document forward to [`DSL_VERSION`].
 ///
 /// - Idempotent: a document already at [`DSL_VERSION`] is returned unchanged.
-/// - Forward-compatible: a document stamped *newer* than [`DSL_VERSION`] is
-///   returned untouched rather than silently downgraded.
+/// - Never downgrades: a document stamped *newer* than [`DSL_VERSION`] is
+///   refused with [`VersionError::NewerThanTarget`] rather than returned
+///   untouched for the caller to persist.
 /// - Fail-loud: throws a typed [`VersionError`] if the ladder has no
 ///   contiguous path up to [`DSL_VERSION`], or the stamp is malformed.
 /// - Pure: never mutates the input.

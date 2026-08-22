@@ -41,15 +41,29 @@ pub enum VersionError {
     },
 
     /// A wholly-unstamped object reached the runtime version line, which has
-    /// no unversioned epoch — sessions are stamped at write time, so an
+    /// no unversioned epoch - sessions are stamped at write time, so an
     /// unstamped object here is misrouted or a producer bug.
     #[error(
         "oc-dsl: object carries no version stamp; the runtime line has no \
-         unversioned epoch — runtime sessions are stamped with \
+         unversioned epoch - runtime sessions are stamped with \
          \"runtimeDslVersion\" at write time, so an unstamped object here is a \
          misrouted legacy document or an unstamped producer write"
     )]
     NoRuntimeEpoch,
+
+    /// The document is stamped newer than the migration target. Returning it
+    /// untouched would let a caller persist a future-stamped document through
+    /// a "migration" call, so every runner refuses instead.
+    #[error(
+        "oc-dsl: document is at version {found} (newer than target {target}); \
+         refusing instead of downgrading"
+    )]
+    NewerThanTarget {
+        /// Version found on the document.
+        found: String,
+        /// Version the runner was targeting.
+        target: String,
+    },
 
     /// The migration ladder has no contiguous step from the document's version
     /// up to the target.

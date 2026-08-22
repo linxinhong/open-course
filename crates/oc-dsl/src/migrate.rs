@@ -17,7 +17,7 @@
 use serde_json::Value;
 
 use crate::error::{CompatEntry, CompatibilityReport, MigrationError};
-use crate::version::{self, dsl_version_of, DSL_VERSION, UNVERSIONED_DSL_VERSION};
+use crate::version::{self, dsl_version_of, DSL_VERSION};
 
 /// Migrate a stage JSON document to the current DSL version.
 ///
@@ -45,8 +45,9 @@ fn migrate_doc(
     value: &Value,
     doc_kind: &str,
 ) -> Result<(Value, CompatibilityReport), MigrationError> {
-    let from_version =
-        dsl_version_of(value).unwrap_or_else(|_| UNVERSIONED_DSL_VERSION.to_string());
+    // Authoritative read: a malformed or cross-line stamp must surface, not
+    // be guessed into the legacy epoch (which would make it "writable").
+    let from_version = dsl_version_of(value)?;
 
     // Guard: never downgrade
     if version::compare_versions(&from_version, DSL_VERSION) == std::cmp::Ordering::Greater {
@@ -57,7 +58,7 @@ fn migrate_doc(
     }
 
     let migrated_value = version::migrate(value)?;
-    let to_version = dsl_version_of(&migrated_value).unwrap_or_else(|_| DSL_VERSION.to_string());
+    let to_version = dsl_version_of(&migrated_value)?;
 
     let mut report = CompatibilityReport::empty(&from_version, &to_version);
 

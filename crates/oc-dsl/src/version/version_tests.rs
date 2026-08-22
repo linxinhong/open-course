@@ -121,7 +121,7 @@ fn needs_migration_predicate_mirrors_runner() {
     // Current → no.
     let current = object(&[(DSL_VERSION_KEY, json!(DSL_VERSION))]);
     assert!(!needs_migration(&current).unwrap());
-    // Newer → no (forward-compatible, never downgraded).
+    // Newer -> no (the runner refuses it; it is never downgraded).
     let newer = object(&[(DSL_VERSION_KEY, json!("9.9.9"))]);
     assert!(!needs_migration(&newer).unwrap());
     // Non-object → no.
@@ -129,7 +129,7 @@ fn needs_migration_predicate_mirrors_runner() {
 }
 
 #[test]
-fn migrate_is_idempotent_and_forward_compatible() {
+fn migrate_is_idempotent_and_refuses_newer() {
     let legacy = object(&[("id", json!("s")), ("name", json!("n"))]);
     let migrated = migrate(&legacy).unwrap();
     // The legacy document was stamped without reshaping its payload.
@@ -141,9 +141,49 @@ fn migrate_is_idempotent_and_forward_compatible() {
     // Never mutates the input.
     assert!(!legacy.as_object().unwrap().contains_key(DSL_VERSION_KEY));
 
-    // Newer document is returned untouched (never silently downgraded).
+    // Newer document is refused, never handed back for the caller to persist.
     let newer = object(&[(DSL_VERSION_KEY, json!("9.9.9")), ("id", json!("s"))]);
-    assert_eq!(migrate(&newer).unwrap(), newer);
+    assert!(matches!(
+        migrate(&newer),
+        Err(super::super::VersionError::NewerThanTarget { .. })
+    ));
+    // The runtime line refuses newer the same way.
+    let newer_runtime = object(&[(RUNTIME_DSL_VERSION_KEY, json!("9.9.9"))]);
+    assert!(matches!(
+        migrate_runtime(&newer_runtime),
+        Err(super::super::VersionError::NewerThanTarget { .. })
+    ));
+}
+
+#[test]
+fn oversized_numeric_stamp_compares_newer_and_is_refused() {
+    // Digit-only stamps beyond u64 are well-formed and must saturate to
+    // "newer", never wrap toward legacy (which would make them look
+    // migratable/writable).
+    let huge = "99999999999999999999.0.0";
+    assert!(is_well_formed_dsl_version(huge));
+    assert_eq!(
+        compare_versions(huge, DSL_VERSION),
+        std::cmp::Ordering::Greater
+    );
+    let doc = object(&[(DSL_VERSION_KEY, json!(huge)), ("id", json!("s"))]);
+    assert!(!needs_migration(&doc).unwrap());
+    assert!(matches!(
+        migrate(&doc),
+        Err(super::super::VersionError::NewerThanTarget { .. })
+    ));
+
+    // One past u64::MAX on a later part saturates the same way.
+    let over_minor = "0.18446744073709551616.0";
+    assert_eq!(
+        compare_versions(over_minor, DSL_VERSION),
+        std::cmp::Ordering::Greater
+    );
+    let doc = object(&[(DSL_VERSION_KEY, json!(over_minor)), ("id", json!("s"))]);
+    assert!(matches!(
+        migrate(&doc),
+        Err(super::super::VersionError::NewerThanTarget { .. })
+    ));
 }
 
 #[test]

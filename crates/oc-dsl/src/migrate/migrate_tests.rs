@@ -101,6 +101,25 @@ fn newer_version_is_rejected() {
 }
 
 #[test]
+fn malformed_stamp_is_rejected_not_guessed_as_legacy() {
+    // A present-but-malformed stamp must surface as an error, never be
+    // silently treated as the unversioned legacy epoch (which would make
+    // the document look migratable/writable).
+    let mut value = stage_json();
+    value
+        .as_object_mut()
+        .unwrap()
+        .insert("dslVersion".to_string(), Value::String("two".to_string()));
+    let result = migrate_stage_json(&value);
+    assert!(matches!(
+        result,
+        Err(MigrationError::Version(
+            crate::error::VersionError::MalformedStamp { .. }
+        ))
+    ));
+}
+
+#[test]
 fn migrate_does_not_mutate_input() {
     let value = stage_json();
     let original = value.clone();
