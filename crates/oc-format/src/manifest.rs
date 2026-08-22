@@ -20,6 +20,12 @@ pub const MANIFEST_ENTRY: &str = "manifest.json";
 /// Core entry name of the stage document.
 pub const STAGE_ENTRY: &str = "stage.json";
 
+/// Directory prefix holding one JSON document per scene
+/// (`scenes/<sceneId>.json`). The upstream `stage.schema.json` Stage is
+/// `additionalProperties: false`, so scenes live in their own entries and
+/// each file validates against the upstream `scene.schema.json` as-is.
+pub const SCENES_DIR: &str = "scenes/";
+
 /// A single change-history record in the manifest.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]

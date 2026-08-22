@@ -2,13 +2,14 @@
 //!
 //! Scenario (M0-07 task card):
 //! 1. Deserialize a real OpenMAIC fixture Stage, run structural validation.
-//! 2. Package the Stage + a minimal Manifest into a `.cr` with unknown
-//!    fields, an unknown ordinary entry, and an asset byte entry.
-//! 3. Load, read, append two runtime records with different `contentRev`,
-//!    save, and reload.
+//! 2. Package the Stage + Scenes into a `.cr` with unknown fields, an
+//!    unknown ordinary entry, and an asset byte entry: stage metadata in
+//!    `stage.json`, one `scenes/*.json` document per scene.
+//! 3. Load, read back the full course, save, and reload.
 //! 4. Assert: DSL semantics unchanged, unknown JSON fields preserved,
-//!    untouched entries byte-identical, runtime records in order with old
-//!    bytes intact, newer format version refused for save.
+//!    untouched entries byte-identical, scenes and actions survive the
+//!    round trip, course validation passes, newer format version refused
+//!    for save.
 //! 5. Migrate an old DSL-version document explicitly and inspect the
 //!    `CompatibilityReport`.
 
@@ -121,6 +122,10 @@ fn full_m0_round_trip_chain() {
     // ── 4. Save / reload and assert ───────────────────────────────────────
     let mut container = container;
     container.set_stage_json(&stage_value).unwrap();
+    // Write the full course aggregate into the container: one
+    // scenes/<id>.json document per scene.
+    container.set_scene(&scene).unwrap();
+    container.set_scene(&quiz).unwrap();
     let saved = container.save().expect("save");
     let reloaded = Container::load(&saved).expect("reload");
 
@@ -128,6 +133,27 @@ fn full_m0_round_trip_chain() {
     let reloaded_stage: Stage = serde_json::from_value(reloaded.stage_raw.clone()).unwrap();
     assert_eq!(reloaded_stage.id, stage.id);
     assert_eq!(reloaded_stage.name, stage.name);
+
+    // The full course comes back: stage + scenes ordered by display order,
+    // structurally valid, with actions and content revisions intact.
+    let course = reloaded.course().expect("course");
+    assert_eq!(course.stage.id, stage.id);
+    let scene_ids: Vec<&str> = course
+        .ordered_scenes()
+        .iter()
+        .map(|s| s.id.as_str())
+        .collect();
+    assert_eq!(scene_ids, ["scene-slide-1", "scene-quiz-1"]);
+    let vr = course.validate();
+    assert!(vr.valid, "reloaded course must validate: {:?}", vr.issues);
+    let reloaded_slide = course.scene("scene-slide-1").unwrap();
+    assert_eq!(reloaded_slide.content_rev, Some(2));
+    assert_eq!(reloaded_slide.actions.as_ref().unwrap().len(), 2);
+    let reloaded_quiz = course.scene("scene-quiz-1").unwrap();
+    match &reloaded_quiz.content {
+        oc_dsl::SceneContent::Quiz(quiz) => assert_eq!(quiz.questions.len(), 3),
+        other => panic!("expected quiz content, got {other:?}"),
+    }
 
     // Unknown fields preserved
     assert_eq!(

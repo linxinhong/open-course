@@ -36,7 +36,8 @@ opencourse open quantum-basics.cr   # agent 进入备课/上课/辅导模式
 ```
 quantum-basics.cr  (zip)
 ├── manifest.json        # 格式版本、dslVersion、创建者、课程元数据
-├── stage.json           # 课程骨架：Stage/Scene/Action（对齐 @openmaic/dsl 契约）
+├── stage.json           # 课程骨架元数据：Stage（对齐 @openmaic/dsl stage.schema.json）
+├── scenes/              # 每个 Scene 一个 JSON 文档（含 Action 与 slide/quiz 内容，对齐 scene.schema.json）
 ├── assets/              # 图片、音频（TTS 缓存）、交互挂件 HTML
 ├── prompts/             # 生成时的 prompt 快照（复现与续备课的上下文）
 ├── runtime/             # 学习记录：session/scene_visit/playback/chat/quiz_attempt 等 JSONL（append-only）
@@ -46,7 +47,7 @@ quantum-basics.cr  (zip)
 
 关键决策：
 
-- **契约直接认领 OpenMAIC 的 JSON Schema**。`@openmaic/dsl` 构建期产出 `stage.schema.json` / `scene.schema.json` / `action.schema.json`，明确标注为"非 TS 消费方的语言中立镜像"。Rust 侧用 serde 类型对齐它，与 OpenMAIC 生态 wire-compatible。
+- **契约直接认领 OpenMAIC 的 JSON Schema**。`@openmaic/dsl` 构建期产出 `stage.schema.json` / `scene.schema.json` / `action.schema.json`，明确标注为"非 TS 消费方的语言中立镜像"。Rust 侧用 serde 类型对齐它，与 OpenMAIC 生态 wire-compatible。上游 `Stage` 定义是 `additionalProperties: false` 的纯元数据类型，因此 Scene 各自成文件放 `scenes/`（每个文件都能直接通过上游 schema 校验），而不是嵌进 stage.json（2026-08-22 修订：原布局注释曾写 stage.json 承载 Stage/Scene/Action 聚合）。
 - **不用 SQLite**。ZIP 对 agent 和人类都更透明；runtime 数据用 JSONL 追加写即可，无需索引。
 - **viewer.html 打进文件**。每门课增加几百 KB～几 MB，换来"文件即课堂"：双击就能上，零依赖，文件永不过时。这是和平台形态拉开差异的核心。
 - **写入 raw-preserving**（借鉴 openpencil `op-pen-loader`）：在解析后的 JSON DOM 上修已知形态、**保留未知字段**；遇到本 build 不认识的更新版本，阻止改写而不是静默降级。版本兼容是显式、可报告的修复（`CompatibilityReport`：做了什么归一化、从哪个版本提升上来），需要一次性迁移写入时由用户/agent 显式批准。

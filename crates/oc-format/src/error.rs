@@ -51,6 +51,19 @@ pub enum FormatError {
     #[error("oc-format: unsafe ZIP entry name: {0}")]
     UnsafeEntryName(String),
 
+    /// A `scenes/*.json` entry appears more than once in the archive.
+    #[error("oc-format: duplicate scene entry: {0}")]
+    DuplicateSceneEntry(String),
+
+    /// A scene id cannot be turned into a safe `scenes/` entry name.
+    #[error(
+        "oc-format: invalid scene id {id:?} (allowed: letters, digits, '-', '_'; max 128 chars)"
+    )]
+    InvalidSceneId {
+        /// The rejected scene id.
+        id: String,
+    },
+
     /// An entry exceeds the configured size limit.
     #[error("oc-format: ZIP entry '{name}' exceeds size limit ({size} > {limit})")]
     EntryTooLarge {

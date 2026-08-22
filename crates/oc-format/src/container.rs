@@ -11,10 +11,11 @@
 use std::collections::BTreeMap;
 use std::io::{Cursor, Read, Seek, Write};
 
+use oc_dsl::{Course, Scene, Stage};
 use serde_json::Value;
 
 use crate::error::{FormatError, FormatResult};
-use crate::manifest::{Manifest, MANIFEST_ENTRY, STAGE_ENTRY};
+use crate::manifest::{Manifest, MANIFEST_ENTRY, SCENES_DIR, STAGE_ENTRY};
 
 /// Default maximum number of entries in a `.cr` archive.
 pub const DEFAULT_MAX_ENTRIES: usize = 10_000;
@@ -55,6 +56,16 @@ pub struct RawEntry {
     pub bytes: Option<Vec<u8>>,
 }
 
+/// A `scenes/*.json` entry: the parsed JSON DOM with unknown fields
+/// preserved. The typed [`Scene`] view is derived on demand.
+#[derive(Debug, Clone)]
+struct SceneEntry {
+    /// Full entry name, e.g. `scenes/intro.json`.
+    name: String,
+    /// Raw JSON DOM of the scene document.
+    raw: Value,
+}
+
 /// The loaded `.cr` container.
 #[derive(Debug, Clone)]
 pub struct Container {
@@ -64,7 +75,9 @@ pub struct Container {
     pub manifest: Manifest,
     /// Raw JSON DOM of `stage.json` (all fields preserved).
     pub stage_raw: Value,
-    /// Entries other than the two core JSON files, in archive order.
+    /// `scenes/*.json` entries, in archive order.
+    scenes: Vec<SceneEntry>,
+    /// Entries other than the core JSON documents, in archive order.
     pub entries: Vec<RawEntry>,
     /// Resource limits used during this load.
     pub limits: Limits,
@@ -95,6 +108,7 @@ impl Container {
 
         let mut manifest_bytes: Option<Vec<u8>> = None;
         let mut stage_bytes: Option<Vec<u8>> = None;
+        let mut scenes: Vec<SceneEntry> = Vec::new();
         let mut entries: Vec<RawEntry> = Vec::new();
         let mut total_size: u64 = 0;
 
@@ -142,6 +156,23 @@ impl Container {
                     }
                     stage_bytes = Some(buf);
                 }
+                _ if is_scene_entry_name(&name) => {
+                    if scenes.iter().any(|e| e.name == name) {
+                        return Err(FormatError::DuplicateSceneEntry(name));
+                    }
+                    let raw: Value =
+                        serde_json::from_slice(&buf).map_err(|e| FormatError::InvalidJson {
+                            entry: name.clone(),
+                            message: e.to_string(),
+                        })?;
+                    if !raw.is_object() {
+                        return Err(FormatError::InvalidJson {
+                            entry: name,
+                            message: "expected a JSON object".to_string(),
+                        });
+                    }
+                    scenes.push(SceneEntry { name, raw });
+                }
                 _ => entries.push(RawEntry {
                     name,
                     bytes: Some(buf),
@@ -158,6 +189,7 @@ impl Container {
             manifest_raw,
             manifest,
             stage_raw,
+            scenes,
             entries,
             limits,
         })
@@ -200,6 +232,69 @@ impl Container {
         Ok(())
     }
 
+    /// The typed stage document parsed from `stage.json`.
+    pub fn stage(&self) -> FormatResult<Stage> {
+        serde_json::from_value(self.stage_raw.clone()).map_err(|e| FormatError::InvalidJson {
+            entry: STAGE_ENTRY.to_string(),
+            message: e.to_string(),
+        })
+    }
+
+    /// Replace the stage document, merge-patching the raw DOM so unknown
+    /// fields survive.
+    pub fn set_stage(&mut self, stage: &Stage) -> FormatResult<()> {
+        let value = serde_json::to_value(stage)?;
+        self.set_stage_json(&value)
+    }
+
+    /// All scenes, ordered by their display `order` (stable for ties).
+    pub fn scenes(&self) -> FormatResult<Vec<Scene>> {
+        let mut scenes = Vec::with_capacity(self.scenes.len());
+        for entry in &self.scenes {
+            scenes.push(parse_scene_entry(entry)?);
+        }
+        scenes.sort_by_key(|s| s.order);
+        Ok(scenes)
+    }
+
+    /// Replace or insert a scene under `scenes/`, merge-patching the
+    /// existing raw DOM so unknown fields survive. The scene id becomes the
+    /// file stem; an existing entry carrying the same scene id keeps its
+    /// original file name.
+    pub fn set_scene(&mut self, scene: &Scene) -> FormatResult<()> {
+        if !is_safe_entry_stem(&scene.id) {
+            return Err(FormatError::InvalidSceneId {
+                id: scene.id.clone(),
+            });
+        }
+        let patch = serde_json::to_value(scene)?;
+        let target_id = Value::String(scene.id.clone());
+        for entry in &mut self.scenes {
+            if entry.raw.get("id") == Some(&target_id) {
+                merge_json(&mut entry.raw, &patch);
+                return Ok(());
+            }
+        }
+        let name = format!("{SCENES_DIR}{}.json", scene.id);
+        self.scenes.push(SceneEntry { name, raw: patch });
+        Ok(())
+    }
+
+    /// The whole course aggregate: typed stage plus ordered scenes.
+    pub fn course(&self) -> FormatResult<Course> {
+        Ok(Course::new(self.stage()?, self.scenes()?))
+    }
+
+    /// Raw JSON DOM of the scene entry carrying the given scene id
+    /// (unknown fields visible; `None` when no such scene exists).
+    pub fn scene_raw(&self, scene_id: &str) -> Option<&Value> {
+        let target = Value::String(scene_id.to_string());
+        self.scenes
+            .iter()
+            .find(|e| e.raw.get("id") == Some(&target))
+            .map(|e| &e.raw)
+    }
+
     /// Save the container to a byte vector.
     ///
     /// Returns an error (and does not partially write) when the loaded
@@ -218,13 +313,19 @@ impl Container {
         let options = zip::write::SimpleFileOptions::default()
             .compression_method(zip::CompressionMethod::Deflated);
 
-        // Deterministic order: core entries first, then other entries in
-        // their original order (raw-preserving).
+        // Deterministic order: core entries first, then scene documents in
+        // archive order, then other entries in their original order
+        // (raw-preserving).
         writer.start_file(MANIFEST_ENTRY, options)?;
         writer.write_all(&serde_json::to_vec(&self.manifest_raw)?)?;
 
         writer.start_file(STAGE_ENTRY, options)?;
         writer.write_all(&serde_json::to_vec(&self.stage_raw)?)?;
+
+        for entry in &self.scenes {
+            writer.start_file(&entry.name, options)?;
+            writer.write_all(&serde_json::to_vec(&entry.raw)?)?;
+        }
 
         for entry in &self.entries {
             if entry.name == MANIFEST_ENTRY || entry.name == STAGE_ENTRY {
@@ -273,11 +374,41 @@ fn is_unsafe_name(name: &str) -> bool {
         || name.chars().any(|c| c.is_control())
 }
 
-/// Scan the ZIP central directory for duplicate entry names (core entries).
+/// Whether `name` addresses a scene document (`scenes/<stem>.json` with a
+/// non-empty single-component stem).
+fn is_scene_entry_name(name: &str) -> bool {
+    let Some(stem) = name.strip_prefix(SCENES_DIR) else {
+        return false;
+    };
+    let Some(stem) = stem.strip_suffix(".json") else {
+        return false;
+    };
+    !stem.is_empty() && !stem.contains('/') && !stem.contains('\\')
+}
+
+/// A safe single path component: non-empty, at most 128 bytes, limited to
+/// ASCII letters, digits, `-` and `_`. A stem passing this check can never
+/// escape its directory or smuggle separators into a derived entry name.
+fn is_safe_entry_stem(stem: &str) -> bool {
+    !stem.is_empty()
+        && stem.len() <= 128
+        && stem
+            .bytes()
+            .all(|b| b.is_ascii_alphanumeric() || b == b'-' || b == b'_')
+}
+
+fn parse_scene_entry(entry: &SceneEntry) -> FormatResult<Scene> {
+    serde_json::from_value(entry.raw.clone()).map_err(|e| FormatError::InvalidJson {
+        entry: entry.name.clone(),
+        message: e.to_string(),
+    })
+}
+
+/// Scan the ZIP central directory for duplicate core entry names
+/// (`manifest.json`, `stage.json`, `scenes/*.json`).
 ///
 /// The `zip` crate silently collapses duplicate names in its read API, so
-/// we parse the central directory bytes ourselves. We only need names of
-/// `manifest.json` and `stage.json` to keep the scan small and stable.
+/// we parse the central directory bytes ourselves to give a stable error.
 fn detect_duplicate_entries(bytes: &[u8]) -> FormatResult<()> {
     let eocd = find_eocd(bytes)
         .ok_or_else(|| FormatError::InvalidZip("missing end of central directory".to_string()))?;
@@ -291,6 +422,7 @@ fn detect_duplicate_entries(bytes: &[u8]) -> FormatResult<()> {
     ]) as usize;
     let mut manifest_seen = false;
     let mut stage_seen = false;
+    let mut scene_names: Vec<&str> = Vec::new();
 
     let mut pos = cd_offset;
     for _ in 0..entry_count {
@@ -320,6 +452,12 @@ fn detect_duplicate_entries(bytes: &[u8]) -> FormatResult<()> {
                     return Err(FormatError::DuplicateStage);
                 }
                 stage_seen = true;
+            }
+            _ if is_scene_entry_name(name) => {
+                if scene_names.contains(&name) {
+                    return Err(FormatError::DuplicateSceneEntry(name.to_string()));
+                }
+                scene_names.push(name);
             }
             _ => {}
         }
@@ -401,3 +539,5 @@ fn _sorted_entry_names(entries: &[RawEntry]) -> BTreeMap<&str, &RawEntry> {
 
 #[cfg(test)]
 mod container_tests;
+#[cfg(test)]
+mod scenes_tests;

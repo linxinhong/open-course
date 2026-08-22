@@ -7,6 +7,7 @@
 //! enforced by `tools/check-dsl-deps.sh`.
 
 pub mod action;
+pub mod course;
 pub mod error;
 pub mod migrate;
 pub mod normalize;
@@ -24,6 +25,7 @@ pub use action::{
     WidgetRevealAction, WidgetSetStateAction, ACTION_TYPES, FIRE_AND_FORGET_ACTIONS,
     SLIDE_ONLY_ACTIONS, SYNC_ACTIONS,
 };
+pub use course::Course;
 pub use error::{
     CompatEntry, CompatibilityReport, MigrationError, ValidationIssue, ValidationResult,
     VersionError,
