@@ -12,3 +12,4 @@ path = "src/main.rs"
 
 [dependencies]
 oc-mcp = { path = "../oc-mcp" }
+thiserror = "2"

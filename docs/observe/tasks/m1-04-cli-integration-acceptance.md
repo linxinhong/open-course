@@ -2,7 +2,7 @@
 
 ## 状态
 
-pending（依赖 M1-03）
+blocked（本机 cargo-deny 网络门禁）
 
 ## 目标
 

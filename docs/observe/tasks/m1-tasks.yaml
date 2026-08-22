@@ -59,12 +59,14 @@ tasks:
   - id: M1-04
     title: Expose CLI and prove generation-chain acceptance
     card: m1-04-cli-integration-acceptance.md
-    status: ready
+    status: blocked
     dependencies: [M1-03]
     risk_level: L3
     result:
-      owner: null
+      owner: codex
       attempts: 0
       completed_at: null
-      evidence: []
+      evidence:
+        - cargo test -p oc-cli --offline (2 passed)
+        - cargo deny check blocked: proxy 127.0.0.1:1087 unreachable; target crate cache missing
       follow_up_candidates: []

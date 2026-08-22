@@ -517,6 +517,7 @@ name = "oc-cli"
 version = "0.1.0"
 dependencies = [
  "oc-mcp",
+ "thiserror",
 ]
 
 [[package]]

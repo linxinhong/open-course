@@ -12,5 +12,9 @@
 
 pub mod course_tools;
 
+pub use oc_format::Container;
+pub use oc_format::FormatError;
+pub use oc_generate::provider::{OpenAiCompatibleConfig, OpenAiCompatibleProvider};
+
 #[cfg(test)]
 mod course_tools_tests;
