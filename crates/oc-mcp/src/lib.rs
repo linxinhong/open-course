@@ -12,9 +12,13 @@
 
 pub mod course_tools;
 
+pub use course_tools::{
+    CourseGetRequest, CourseGetResult, CourseIssue, CourseOperation, CourseToolError, CourseTools,
+    CourseValidation, M1_TOOL_NAMES,
+};
+pub use oc_dsl::{Scene, Stage};
 pub use oc_format::Container;
 pub use oc_format::FormatError;
-pub use oc_generate::provider::{OpenAiCompatibleConfig, OpenAiCompatibleProvider};
 
 #[cfg(test)]
 mod course_tools_tests;

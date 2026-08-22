@@ -10,7 +10,6 @@ canonical rules, commands, invariants, and working agreements. See
 | --- | --- | --- |
 | `oc-dsl` | contract | Course DSL types + validate/normalize/migrate. No IO, no async. |
 | `oc-format` | format | `.cr` ZIP container I/O, manifest, runtime JSONL. Raw-preserving writes. |
-| `oc-generate` | capability | LLM provider trait, prompt templates, generation state machine. |
 | `oc-play` | capability | Action playback state machine + tutor context assembly. |
 | `oc-analytics` | capability | Learning-behavior analytics over runtime JSONL. |
 | `oc-export` | capability | Self-contained HTML and OOXML pptx export. |
@@ -44,7 +43,7 @@ each other — `oc-mcp` composes them.
 
 - `oc-dsl`: only serde/serde_json/thiserror. Never add IO/async deps.
 - `oc-format`: may use `std::io`, ZIP, JSON deps. No async/network runtime.
-- Capability crates (`oc-generate`, `oc-play`, etc.): may pull async/network
+- Capability crates (`oc-play`, `oc-export`, etc.): may pull async/network
   deps as needed.
 - Never add a workspace-level dependency in the root `Cargo.toml` — each crate
   declares its own.

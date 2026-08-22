@@ -121,3 +121,18 @@ workspaces without touching this checkout.
 
 All non-blocking Rust tests are deterministic, offline-capable, and independent
 of execution order (no shared mutable state, no system clock, no network).
+
+## M1 Agent-owned authoring acceptance (2026-08-22)
+
+| Behavior | Evidence | Status |
+|---|---|---|
+| Tool registry is exactly create/get/apply/validate | `agent_authoring_registry_contains_exactly_four_tools` | Pass |
+| Structured Stage + slide/quiz batch reloads valid | `agent_authoring_create_and_batch_apply_reload_valid_course` | Pass |
+| Targeted get is ordered and read-only | `agent_authoring_get_is_targeted_ordered_and_read_only` | Pass |
+| Failed second operation rolls back whole batch | `agent_authoring_bad_second_operation_rolls_back_first` | Pass |
+| Replace owns contentRev/revision semantics | `agent_authoring_replace_bumps_revision_and_content_revision` | Pass |
+| Runtime, unknown Stage fields and other entries survive | `agent_authoring_replace_preserves_runtime_unknown_stage_and_other_entries` | Pass |
+| CLI create/apply/get/validate round trip | `cli_agent_authoring_create_apply_get_validate_round_trip` | Pass |
+| CLI failed batch preserves original bytes | `failed_batch_keeps_existing_course_bytes` | Pass |
+| Shippable dependency tree contains no LLM/HTTP client | `cargo tree -p oc-cli` negative match | Pass |
+| Current GitHub three-platform run | requires commit/push authorization | Blocked |

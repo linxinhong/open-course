@@ -14,18 +14,18 @@
 
 OpenMAIC 是一个"平台"：Next.js 应用 + 多 provider 配置 + 可选 Postgres + 可选渲染容器（Chromium + FFmpeg）。对"agent 帮我建一门课"这个场景，部署面全是摩擦。
 
-open-course 砍掉多人实时课堂运行时，只保留 **生成 → 校验 → 导出 → 离线授课/辅导** 的链路，把体验压缩成：
+open-course 砍掉多人实时课堂运行时，只保留 **Agent 创作 → 校验 → 导出 → 离线授课/辅导** 的链路，把体验压缩成：
 
 ```bash
-export OPENAI_API_KEY=sk-...
-opencourse create "量子物理入门" -o quantum-basics.cr
-opencourse open quantum-basics.cr   # agent 进入备课/上课/辅导模式
+# Agent 通过 MCP 创建、读取和批量修改课程
+opencourse mcp
+opencourse open quantum-basics.cr
 ```
 
 设计原则：
 
 - **单静态二进制**：配置只有一个 TOML（或纯环境变量），不依赖 Node、数据库、守护进程。状态落在本地文件。
-- **LLM key 是唯一硬依赖**：一个环境变量即可；provider 配置为可选覆盖项。
+- **Agent 是推理平面**：open-course 不内置 LLM、不读取模型 key；调用方 Agent 自行选择模型并通过 MCP 提交结构化课程操作。
 - **重能力全部可选外挂**：TTS 是 HTTP 调用可内置；视频导出（Chromium + FFmpeg）不做核心依赖，缺依赖时明确提示而非要求装齐。
 - **分发**：GitHub Releases 预编译包 + `cargo install`，macOS / Linux / Windows 各一个文件。
 
@@ -39,7 +39,7 @@ quantum-basics.cr  (zip)
 ├── stage.json           # 课程骨架元数据：Stage（对齐 @openmaic/dsl stage.schema.json）
 ├── scenes/              # 每个 Scene 一个 JSON 文档（含 Action 与 slide/quiz 内容，对齐 scene.schema.json）
 ├── assets/              # 图片、音频（TTS 缓存）、交互挂件 HTML
-├── prompts/             # 生成时的 prompt 快照（复现与续备课的上下文）
+├── prompts/             # 可选：调用 Agent 显式写入的创作来源快照
 ├── runtime/             # 学习记录：session/scene_visit/playback/chat/quiz_attempt 等 JSONL（append-only）
 ├── analytics/           # 可选：物化的行为分析报告缓存（单一事实源仍是 runtime/）
 └── viewer.html          # 内嵌预构建 renderer 的自包含播放器
@@ -58,9 +58,10 @@ quantum-basics.cr  (zip)
 
 ### 4.1 备课（prepare）
 
-编辑 + 生成，全部离线可做（除 LLM 调用）：
+Agent 读取课程上下文、在自身推理循环中创作，再调用确定性工具写回：
 
-- 改大纲、增删 scene、对单个 scene 重新生成
+- 定向读取 Stage/Scene，批量新增或替换 Scene
+- “重新生成”由 Agent 完成：get 当前 Scene → 自行推理 → apply 替换
 - `validate` 结构校验 / `normalize` 自动修复（移植自 `@openmaic/dsl` 的纯函数族）
 - 导出 pptx / html
 
@@ -129,7 +130,6 @@ open-course/
 └── crates/
     ├── oc-dsl/             # 纯契约：课程 DSL 类型 + validate/normalize/migrate，无 IO 无 async
     ├── oc-format/          # .cr ZIP 容器读写 + manifest + runtime JSONL（依赖 oc-dsl）
-    ├── oc-generate/        # LLM provider trait + prompt 模板 + 生成编排状态机
     ├── oc-play/            # Action 播放状态机 + tutor 上下文组装
     ├── oc-analytics/       # 学习行为分析：runtime JSONL → 报告（完成度/投入度/掌握度/参与度）
     ├── oc-export/          # html（内嵌 viewer bundle）/ pptx（OOXML）导出
@@ -142,7 +142,7 @@ open-course/
 - **`oc-dsl` 是契约基石**（对标 `jian-ops-schema`）：零运行时依赖，任何 crate 都可以依赖它而不拖入累赘；它自己不依赖任何兄弟 crate。
 - **`oc-mcp` 是逻辑中心，不是薄壳**（对标 `op-mcp`）：工具定义、参数校验、命令生成都住在这里。
 - **`oc-cli` 是薄壳**（对标 `op-cli`）：二进制名 `opencourse`；只做参数解析和调用，不含业务逻辑。（不叫 `oc`：与 OpenShift CLI 冲突。）
-- **`oc-play` / `oc-export` / `oc-generate` / `oc-analytics` 是领域能力 crate**，被 `oc-mcp` 组合，互不横向依赖。
+- **`oc-play` / `oc-export` / `oc-analytics` 是领域能力 crate**，被 `oc-mcp` 组合，互不横向依赖。模型调用属于外部 Agent，不进入发布依赖图。
 
 ## 6. 核心架构模式（从 openpencil 借鉴）
 
@@ -182,7 +182,7 @@ agent 是主要用户，所以能力先长成 MCP 工具，CLI 复用同一套�
 
 ### 6.6 沙箱脚本能力（v0.2 候选，照抄 openpencil `script_runner.rs` 思路）
 
-`batch_prepare { script }`：接受一段受限 JS（rquickjs），脚本唯一副作用是调用绑定的记录器，产出与声明式操作完全相同的 program，交同一个执行器。硬限额：内存 / wall-clock / 记录行数 / 源码大小；外加一次 `repair_truncated_script` 重试挽救被 LLM 截断的脚本。这让 agent 可以用代码批量备课而不必逐条调工具。
+`batch_prepare { script }`：接受一段受限 JS（rquickjs），脚本唯一副作用是调用绑定的记录器，产出与声明式操作完全相同的 program，交同一个执行器。硬限额：内存 / wall-clock / 记录行数 / 源码大小。脚本修复由调用方 Agent 完成，工具本身不运行模型重试。这让 agent 可以用代码批量备课而不必逐条调工具。
 
 ## 7. 工程规范
 
@@ -199,8 +199,8 @@ agent 是主要用户，所以能力先长成 MCP 工具，CLI 复用同一套�
 | OpenMAIC 资产 | 处置 | 原因 |
 |---|---|---|
 | DSL JSON Schema / 校验器 / 归一化器 / 迁移梯 | **移植**（`oc-dsl`，Rust + serde） | 纯规范、零依赖，机械但量大 |
-| prompt 模板（templates/、snippets/ 下 Markdown） | **直接复用**（`oc-generate`，`include_str!` 内嵌） | 纯文本资产，生成管线最值钱的部分 |
-| 生成编排（LangGraph 状态机） | **重写**为 Rust 显式状态机 | LangGraph 是 TS 专属 |
+| prompt 模板（templates/、snippets/ 下 Markdown） | **不内置** | 提示和模型交互属于调用 Agent 的推理上下文 |
+| 生成编排（LangGraph 状态机） | **不移植** | open-course 提供确定性 read/apply/validate 工具，不成为第二个 Agent |
 | React 渲染器（@openmaic/renderer） | **不重写**，预构建成静态 viewer bundle 内嵌 | React + Tailwind + echarts/shiki 无法也不需移植 |
 | pptx 导出（pptxgenjs） | **重写**（`oc-export`，手写 OOXML = zip + XML） | Rust 无同等 crate；集中在文本/形状/图片/表格四类元素 |
 | MP4 视频导出（render-service） | **不做**（远期外挂） | Chromium + FFmpeg + 沙箱隔离，太重 |
@@ -208,16 +208,16 @@ agent 是主要用户，所以能力先长成 MCP 工具，CLI 复用同一套�
 ## 9. CLI / MCP 命令集（MVP）
 
 ```
-opencourse create <topic> [-o file.cr] [--from doc.pdf]   # 生成一门课
-opencourse outline <file.cr>                               # 查看/编辑大纲
-opencourse scene add|rm|regen <file.cr> ...                # scene 级备课
-opencourse validate <file.cr> [--fix]                      # 校验 + 可自动修复
+opencourse create --stage stage.json -o file.cr           # 创建空课程
+opencourse get <file.cr> [--stage|--scene ID|--outline]    # 定向读取 Agent 上下文
+opencourse apply <file.cr> --operations ops.json           # 事务式批量修改
+opencourse validate <file.cr>                              # 返回结构化问题
 opencourse export <file.cr> --format pptx|html             # 导出
 opencourse open <file.cr>                                  # 进入交互（上课/辅导）
 opencourse mcp                                             # 启动 MCP server (stdio)
 ```
 
-MCP 工具与 CLI 一一对应：`course_create`、`course_outline`、`course_scene_*`、`course_validate`、`course_export`、`teach_next`、`teach_goto`、`tutor_ask`、`analytics_report`。工具总数用精确断言测试守住（openpencil 对 123+37 个工具就是这么做的）。
+MCP authoring 最小面固定为 `course_create`、`course_get`、`course_apply`、`course_validate`；后续再增加 `course_export`、`teach_next`、`teach_goto`、`tutor_ask`、`analytics_report`。工具总数用精确断言测试守住。
 
 ## 10. MVP 范围
 
@@ -225,7 +225,7 @@ MCP 工具与 CLI 一一对应：`course_create`、`course_outline`、`course_sc
 
 - `.cr` 格式读写 + manifest 版本（raw-preserving）
 - DSL 核心子集：幻灯片 + 测验两种 scene 类型
-- 生成管线：outline → slide-content / quiz-content → actions，带校验/修复重试
+- Agent authoring：定向读取 + 事务式批量 Scene 操作 + 结构化校验问题
 - 导出：自包含 html（viewer bundle 内嵌）
 - tutor 问答（课程上下文 + runtime 记录）
 - 学习记录：session / scene_visit / playback / chat / quiz_attempt 事件 append-only 写入 `runtime/`
@@ -252,15 +252,15 @@ MCP 工具与 CLI 一一对应：`course_create`、`course_outline`、`course_sc
 ## 12. 主要风险
 
 1. **DSL 移植量大**：slides.ts 对象模型 + validate/normalize/migrate 是数千行 TS。缓解：JSON Schema 是单一事实来源，serde 类型可从 schema 半自动生成，校验逻辑用 schema validator crate 打底、手写补充。
-2. **prompt 资产与模型行为的耦合**：OpenMAIC 的模板针对其编排调优，移植后生成质量需用真实课题回归测试。
+2. **Agent 工具粒度**：Scene schema 较大，需用 `course_get` 的定向上下文、`course_apply` 的事务批处理和结构化问题降低 Agent 修复成本。
 3. **viewer bundle 的构建依赖 OpenMAIC 前端工具链**：viewer.html 需要在有 Node 的环境预构建一次再内嵌进 Rust 二进制（checkin 构建产物到 `oc-export/assets/`，不靠 build.rs 现编）。
 4. **pptx OOXML 手写**：元素类型多，先做文本/形状/图片/表格覆盖大部分课程，其余降级为图片占位。
 
 ## 13. 里程碑
 
 - **M0** — 骨架 + `oc-dsl` + `oc-format`：文档模型、`.cr` 读写、validate/normalize/migrate，用 OpenMAIC 真实课堂 JSON 做兼容测试
-- **M1** — `oc-generate`：create/outline/scene regen，产出可通过校验的课程
-- **M2** — viewer bundle + `oc-export` html + `oc-play` 播放（字幕模式）
+- **M1** — Agent-owned authoring：create/get/apply/validate，移除内置 LLM 路径
+- **M2** — MCP stdio：让外部 Agent 通过标准协议调用 M1 authoring 工具
 - **M3** — tutor + runtime 学习记录写入
 - **M4** — `oc-analytics` 行为分析报告 + `oc-mcp` 工具面打磨 + CI/分发（GitHub Releases）
 - **v0.2** — pptx 导出、TTS、沙箱脚本 `batch_prepare`

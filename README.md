@@ -1,8 +1,9 @@
 # open-course
 
-把一个主题变成一门可携带、可继续编辑、可供 agent 备课与授课的课程。
+让 Agent 创建一门可携带、可继续编辑、可用于备课与授课的课程。
 
-`open-course` 是面向 agent 的单文件课程创作工具。它生成 `.cr`（classroom）课程文件：
+`open-course` 是面向 Agent 的确定性单文件课程工具。它不内置 LLM；调用方 Agent 负责
+内容推理，通过结构化工具创建和修改 `.cr`（classroom）课程文件：
 一份文件同时保存课程结构、幻灯片/测验内容、授课动作、生成上下文与学习过程记录。
 
 ## 为什么是单文件课程
@@ -10,7 +11,7 @@
 open-course 聚焦一条直接的工作流：
 
 ```text
-主题 → 生成课程 → 校验与修改 → 备课 / 上课 / 辅导
+Agent 推理 → 结构化课程操作 → 校验与持久化 → 备课 / 上课 / 辅导
 ```
 
 课程保存为标准 ZIP 容器（扩展名为 `.cr`）。其中的 JSON 可诊断、可迁移；未知字段和
@@ -19,20 +20,35 @@ open-course 聚焦一条直接的工作流：
 
 ## 开始使用
 
-当前 M1 命令行支持创建、查看大纲与重生成单个场景：
+当前 M1 命令行支持创建、定向读取、事务式批量修改和校验：
 
 ```bash
-export OPENCOURSE_PROVIDER_ENDPOINT="https://api.example.com/v1/chat/completions"
-export OPENCOURSE_PROVIDER_MODEL="your-model"
-export OPENCOURSE_PROVIDER_API_KEY="..."
-
-opencourse create "量子物理入门" -o quantum-basics.cr
-opencourse outline quantum-basics.cr
-opencourse scene regen quantum-basics.cr scene-slide-1
+opencourse create --stage stage.json -o quantum-basics.cr
+opencourse apply quantum-basics.cr --operations scenes.json
+opencourse get quantum-basics.cr --outline
+opencourse get quantum-basics.cr --scene scene-slide-1
+opencourse validate quantum-basics.cr
 ```
 
-已有目标文件默认不会被覆盖；需要覆盖时显式传入 `--force`。写入采用同目录临时文件后
-原子替换，失败时保留原文件。API key 不会被写入课程文件或 CLI 错误信息。
+已有目标文件默认不会被覆盖；需要覆盖时显式传入 `--force`。一批 operations 要么全部
+通过并原子写入，要么完全不落地。模型与凭据属于调用 Agent，open-course 不读取它们。
+
+`scenes.json` 是操作数组；`scene` 使用完整的课程 DSL Scene 对象：
+
+```json
+[
+  { "op": "add_scene", "scene": { "id": "scene-1", "stageId": "stage-1" } },
+  {
+    "op": "replace_scene",
+    "scene_id": "scene-1",
+    "scene": { "id": "scene-1", "stageId": "stage-1" }
+  }
+]
+```
+
+上例省略了 Scene 的必填内容，仅用于展示操作信封；可执行的完整对象见
+[`scene-slide.json`](crates/oc-dsl/tests/fixtures/dsl/scene-slide.json) 和
+[`scene-quiz.json`](crates/oc-dsl/tests/fixtures/dsl/scene-quiz.json)。
 
 ## `.cr` 文件包含什么
 
@@ -41,7 +57,7 @@ course.cr
 ├── manifest.json    # 格式版本、课程元数据、内容变更历史
 ├── stage.json       # 课程骨架
 ├── scenes/          # slide / quiz 场景及其 Action
-├── prompts/         # 用于复现和续备课的生成快照
+├── prompts/         # 可选的 Agent 创作来源快照
 ├── runtime/         # append-only 学习过程记录
 ├── assets/          # 可选媒体资源
 └── viewer.html      # 可选自包含播放器
@@ -50,7 +66,8 @@ course.cr
 ## 设计原则
 
 - **Agent-first**：MCP 是主要接口，CLI 复用同一套课程能力。
-- **本地优先**：除模型调用外，课程文件、课程上下文和学习记录都保存在本地。
+- **单一 Agent**：模型选择、提示与迭代留在调用 Agent；工具内部没有第二个 LLM 循环。
+- **本地优先**：课程文件、课程上下文和学习记录都保存在本地。
 - **安全更新**：未知字段不丢失；遇到更高格式版本时拒绝改写；学习记录只追加。
 - **可演进**：课程内容与学习过程通过 `sceneId`、`contentRev` 和 manifest revision 关联。
 

@@ -30,7 +30,6 @@ asking for a commit. Never commit a state that does not compile.
 | --- | --- | --- |
 | `oc-dsl` | contract | Course DSL types + validate/normalize/migrate. No IO, no async. |
 | `oc-format` | format | `.cr` ZIP container I/O, manifest, runtime JSONL. Raw-preserving writes. |
-| `oc-generate` | capability | LLM provider trait, prompt templates, generation state machine. |
 | `oc-play` | capability | Action playback state machine + tutor context assembly. |
 | `oc-analytics` | capability | Learning-behavior analytics over runtime JSONL: completion, engagement, mastery, participation. |
 | `oc-export` | capability | Self-contained HTML (embedded viewer bundle) and OOXML pptx export. |

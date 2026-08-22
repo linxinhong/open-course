@@ -5,8 +5,8 @@
 本目录是可交给其他 agent 的开发任务包。每个 agent 开工前必须读取
 `AGENTS.md`、`docs/design.md`、`docs/observe/current-state.md` 和自己的任务卡。
 
-M0 已完成。M1 的边界见 `m1-architecture.md`；四张 M1 卡覆盖 Provider、生成状态机、
-MCP 命令层和 CLI/集成验收。M2–M4 尚未拆卡。
+M0 已完成。M1 的边界见 `m1-architecture.md`。M2 的边界见 `m2-architecture.md`，三张卡
+覆盖 MCP stdio 契约、课程工具桥接和真实 agent 接入验收。M3–M4 尚未拆卡。
 
 ## 依赖图
 
@@ -36,20 +36,34 @@ M0-06 工程门禁（可独立并行） ─────────────�
 ### M1
 
 ```text
-M1-01 Provider 边界
-  → M1-02 生成/重生成状态机
-    → M1-03 MCP command/apply
-      → M1-04 CLI 与端到端验收
+M1-01~03 内置生成探索（已完成，现被架构决策取代）
+  → M1-04 Agent-owned create/get/apply/validate
 ```
 
 | ID | 任务 | 状态 | 前置 | 主要所有权 |
 |---|---|---|---|---|
 | M1-01 | [建立 LLM Provider 边界与首个生产适配器](m1-01-provider-contract.md) | Completed | M0 | `oc-generate` Provider/transport |
 | M1-02 | [实现课程生成与 Scene 重生成状态机](m1-02-generation-pipeline.md) | Completed | M1-01 | `oc-generate` pipeline/prompt |
-| M1-03 | [实现课程创建、查看与重生成命令层](m1-03-mcp-course-tools.md) | Ready | M1-02 | `oc-mcp` 与必要 format 接缝 |
-| M1-04 | [接通薄 CLI 并执行生成链验收](m1-04-cli-integration-acceptance.md) | pending | M1-03 | `oc-cli`、跨层测试/状态文档 |
+| M1-03 | [实现课程创建、查看与重生成命令层](m1-03-mcp-course-tools.md) | Completed（探索实现） | M1-02 | `oc-mcp` 与必要 format 接缝 |
+| M1-04 | [切换为 Agent-owned authoring 并完成离线验收](m1-04-cli-integration-acceptance.md) | Blocked（仅待远端 CI） | M1-03 | `oc-mcp` authoring、`oc-cli`、依赖清理 |
 
 M1 的领取状态、验证证据和依赖刷新以 `m1-tasks.yaml` 为单一来源；README 仅作为人工索引。
+
+### M2
+
+```text
+M2-01 MCP stdio/wire 契约
+  → M2-02 课程工具与原子文件桥接
+    → M2-03 Agent 黑盒接入验收与文档
+```
+
+| ID | 任务 | 状态 | 前置 | 主要所有权 |
+|---|---|---|---|---|
+| M2-01 | [建立 MCP stdio 生命周期与四工具契约](m2-01-stdio-contract.md) | Pending | M1-04 | `oc-mcp` wire/server contract |
+| M2-02 | [桥接 MCP 调用、课程命令与原子文件](m2-02-course-tool-bridge.md) | Pending | M2-01 | `oc-mcp` handlers/apply |
+| M2-03 | [执行 Agent 接入验收并编写配置说明](m2-03-agent-acceptance.md) | Pending | M2-02 | `oc-cli` stdio entry、黑盒测试/文档 |
+
+M2 的状态与证据以 `m2-tasks.yaml` 为单一来源。
 
 `Ready/Blocked` 是依赖状态，不表示任务已分配或正在开发。`Concurrent work observed`
 表示工作区已有重叠改动、但 owner/完成度未知，禁止重复分配。任务被领取后，由协调者

@@ -1,7 +1,7 @@
 version: 1
 
 feature:
-  title: M1 course generation
+  title: M1 agent-owned course authoring
   status: in_progress
   architecture: m1-architecture.md
 
@@ -57,16 +57,23 @@ tasks:
       follow_up_candidates: []
 
   - id: M1-04
-    title: Expose CLI and prove generation-chain acceptance
+    title: Replace embedded generation with agent-owned authoring
     card: m1-04-cli-integration-acceptance.md
     status: blocked
     dependencies: [M1-03]
-    risk_level: L3
+    risk_level: L4
     result:
       owner: codex
       attempts: 0
       completed_at: null
       evidence:
-        - cargo test -p oc-cli --offline (2 passed)
-        - cargo deny check blocked: proxy 127.0.0.1:1087 unreachable; target crate cache missing
+        - Architecture corrected 2026-08-22 using OpenPencil's snapshot-command-apply model.
+        - cargo test -p oc-mcp agent_authoring --offline (8 passed)
+        - cargo test -p oc-cli --offline (4 passed)
+        - cargo check/test --workspace --offline (128 passed)
+        - cargo fmt/build/clippy, tools/check-all.sh, git diff --check (pass)
+        - cargo deny check (pass; warnings only)
+        - cargo tree -p oc-cli contains no oc-generate, reqwest, hyper, or rustls
+        - Real binary smoke create/get/validate passed without Provider environment variables.
+        - Blocked only on push authorization and current-change GitHub three-platform CI evidence.
       follow_up_candidates: []

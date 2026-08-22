@@ -1,95 +1,73 @@
-# M1-04：接通薄 CLI 并执行生成链验收
+# M1-04：切换为 Agent-owned authoring 并完成离线验收
 
 ## 状态
 
-blocked（本机 cargo-deny 网络门禁）
+blocked（本地验收通过，仅待 push 后取得当前变更的三平台 CI 证据）
 
 ## 目标
 
-让用户能够通过 `opencourse create`、`outline` 和 `scene regen` 使用 M1 能力，并用
-黑盒优先的测试证明真实 CLI 与 MCP 逻辑层共享同一行为、失败不会破坏文件。
+移除发布路径中的内置 LLM/Provider 编排，建立 OpenPencil 风格的 read → batch command →
+apply → validate authoring 内核，并用薄 CLI 证明全链路离线可用。
 
 ## 范围
 
 包含：
 
-- 三个 M1 CLI 命令的参数解析、Provider 配置装配和 `oc-mcp` 调用；
-- create 的目标路径创建与安全覆盖策略；
-- outline 的稳定人类可读输出；
-- scene regen 的显式 apply 与原子文件替换；
-- fake provider 驱动的端到端、损坏输入和失败恢复测试；
-- M1 测试矩阵、current-state 与 handoff 的真实状态更新。
+- `course_create`：由结构化 Stage 创建空课程容器；
+- `course_get`：读取 outline、Stage 或指定 Scene；
+- `course_apply`：事务式批量 add/replace Scene，返回结果与 command；
+- `course_validate`：返回结构化 DSL issues；
+- 从发布依赖图移除 `oc-generate`、HTTP Provider、API key 环境变量和生成式 CLI；
+- 四项能力的 CLI 映射、JSON 文件/stdin 输入、原子保存和离线端到端测试；
+- crate map、设计、README、测试矩阵和 observe 状态同步。
 
-不包含：
-
-- 完整 MCP stdio server；
-- 交互式 `open`、viewer、导出、播放、tutor、analytics；
-- PDF 输入、多 provider 选择 UI 或配置向导。
+不包含：MCP stdio transport、任何内置 LLM/prompt/repair、Scene remove/reorder、viewer、播放、
+tutor、analytics、导出或 PDF 输入。
 
 ## 约束
 
-- CLI 只解析参数、读取必要环境配置并调用 `oc-mcp`；业务规则单一事实源仍在 MCP/
-  capability 层。
-- 默认不得覆盖已有目标；显式允许覆盖时使用同目录临时文件和原子替换，失败保留原
-  文件字节。
-- CLI 错误输出稳定、非零退出且不泄露 API key、完整 prompt 或完整模型响应。
-- 自动化测试通过 fake provider/可控 transport，不访问公网、不要求真实 key。
-- 测试 fixture、目标路径和环境变量互相隔离，可并行、离线、重复运行。
+- tool 基于不可变 Container 快照工作；写工具只返回 command，调用方成功后才 apply。
+- `course_apply` 任一 operation 失败时整批回滚；错误包含 operation index/code/path/message。
+- replace 由领域层维护 `contentRev` 和 manifest revision/history，Agent 不能绕过版本语义。
+- 默认拒绝覆盖目标；显式覆盖使用同目录临时文件原子替换，失败保留原字节。
+- CLI 只做参数/JSON 输入输出/文件桥接，不承载 authoring 业务。
+- 自动化测试无 key、无公网，可并行且可重复运行。
 
 ## 禁止
 
-- 在 `oc-cli` 复制生成、校验、重试、manifest 或 ZIP 逻辑。
-- 用测试专属生产分支、硬编码成功输出或预制 `.cr` 替代真实调用链。
-- 失败时先截断目标文件，再尝试生成或保存。
-- 为通过验收弱化 M0 版本门禁、raw-preserving 或 runtime append-only 断言。
+- 在 CLI 复制 Stage/Scene 校验、batch 模拟、revision、manifest 或 ZIP 逻辑。
+- 保留隐藏 Provider fallback、测试 Provider 或环境变量触发的模型路径。
+- 用字符串化 JSON 字段代替标准 nested object/array。
+- 执行 best-effort 部分批次，或为 Agent 输出放宽 M0 不变量。
 
 ## 验收
 
-- `cargo test -p oc-cli --offline` 通过，并至少覆盖命令解析、退出码和错误脱敏。
-- 黑盒 create 测试完成：topic → fake provider → generate → MCP command/apply → `.cr`
-  → reload；Course 校验通过，包含 slide、quiz、actions 和 prompt snapshots。
-- `outline` 对刚创建文件输出稳定 scene 顺序，且文件字节不变。
-- `scene regen` 仅更新目标 Scene 与 manifest history/revision，保留 runtime、未知字段和
-  其他条目；结果重新加载后仍通过校验。
-- 对抗测试覆盖：目标已存在、不可写目录、provider 失败、坏 JSON、repair 耗尽、未知
-  scene、未来格式和保存失败；原目标不存在或字节不变。
-- `opencourse --help` 展示 M1 命令；无参数行为不再只是打印版本。
-- 以下全量门禁通过：
-
-  ```bash
-  cargo fmt --check
-  cargo build --offline
-  cargo check --workspace --offline
-  cargo test --workspace --offline
-  cargo clippy --workspace --offline -- -D warnings
-  tools/check-all.sh
-  ```
-
-- `cargo deny check` 与 GitHub 三平台 CI 有通过证据；若环境阻塞，任务不得标 Done，需在
-  状态文档中记录可复现原因并标 `blocked`。
+- `cargo tree -p oc-cli` 不含 `oc-generate`、`reqwest` 或其他 HTTP client。
+- `cargo test -p oc-mcp agent_authoring --offline` 与 `cargo test -p oc-cli --offline` 通过。
+- 端到端完成：Stage create → 一批 slide/quiz add → get/validate → `.cr` reload；Course
+  合法且 actions 保留。
+- replace 只更新目标 Scene 与 manifest revision/history，runtime、未知字段和其他条目不变。
+- 坏批次的第二项能证明第一项也未落地；另覆盖 stageId 不匹配、未来格式、目标存在、
+  不可写目录和保存失败。
+- `opencourse --help` 只展示 deterministic authoring 命令，运行不需要 Provider 环境变量。
+- workspace fmt/build/check/test/clippy、`tools/check-all.sh`、cargo-deny 与 GitHub 三平台 CI
+  全部通过并记录证据。
 
 ## 依赖
 
-- M1-03。
+M0 容器/DSL 与 M1-03 command/apply 形态；允许替换尚未发布的生成式 M1 契约。
 
 ## 风险等级
 
-L3（真实用户入口、凭据处理和原子文件替换）。
-
-## 调查提示
-
-- `crates/oc-cli`
-- `tools/check-cli-thin.sh`
-- `crates/oc-format` 的内存 save API
-- `docs/observe/test-matrix.md` 的 M0 追踪格式
+L4（公共工具契约纠偏与发布依赖移除）。
 
 ## 升级条件
 
-- 原子覆盖需要破坏跨平台单文件分发或引入平台专属行为。
-- CLI 无法在不复制业务逻辑的前提下表达 Provider 配置。
-- M1 验收需要启动完整 MCP stdio server 或提前实现 M2+。
+- structured batch 无法由 serde/MCP schema 表达。
+- 需要改变 `.cr`、M0 validation 或 runtime 契约。
+- 快照验证与 apply 无法保证整批原子性。
 
 ## 交付
 
-报告 CLI 命令、端到端证据、失败原子性、secret 脱敏、平台差异、文档更新和所有门禁
-结果；不得提交或 push，除非用户另行授权。
+报告四项工具、移除的 Provider 面、批次回滚、Agent 输入端到端、文档与所有门禁；未经
+用户另行授权不提交或 push。

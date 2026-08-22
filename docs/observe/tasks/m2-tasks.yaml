@@ -1,0 +1,48 @@
+version: 1
+
+feature:
+  title: M2 minimal agent MCP integration
+  status: pending
+  architecture: m2-architecture.md
+  external_dependency: M1-04
+
+tasks:
+  - id: M2-01
+    title: Establish MCP stdio lifecycle and tool contract
+    card: m2-01-stdio-contract.md
+    status: pending
+    dependencies: []
+    risk_level: L3
+    result:
+      owner: null
+      attempts: 0
+      completed_at: null
+      evidence:
+        - Awaiting M1-04 agent-owned authoring contract.
+      follow_up_candidates: []
+
+  - id: M2-02
+    title: Bridge MCP calls to course commands and atomic files
+    card: m2-02-course-tool-bridge.md
+    status: pending
+    dependencies: [M2-01]
+    risk_level: L3
+    result:
+      owner: null
+      attempts: 0
+      completed_at: null
+      evidence: []
+      follow_up_candidates: []
+
+  - id: M2-03
+    title: Prove agent-facing integration and document setup
+    card: m2-03-agent-acceptance.md
+    status: pending
+    dependencies: [M2-02]
+    risk_level: L3
+    result:
+      owner: null
+      attempts: 0
+      completed_at: null
+      evidence: []
+      follow_up_candidates: []
