@@ -1,8 +1,8 @@
 # OpenMAIC Compatibility Reference
 
-> Generated: 2026-08-21
+> Generated: 2026-08-22
 > Upstream: [THU-MAIC/OpenMAIC](https://github.com/THU-MAIC/OpenMAIC)
-> Upstream tag: `v0.3.2` (commit `b4834f5c`)
+> Upstream tag: `v0.3.2` (commit `673af15`)
 > Upstream DSL package: `@openmaic/dsl@0.7.0` (npm: `0.10.0`)
 > License: MIT
 
@@ -12,7 +12,7 @@
 |------|-------|
 | Repository | `https://github.com/THU-MAIC/OpenMAIC` |
 | Release | `v0.3.2` (2026-08-14) |
-| Target commit | `b4834f5c` (main branch) |
+| Target commit | `673af15` (the annotated `v0.3.2` release tag) |
 | DSL package | `packages/@openmaic/dsl` |
 | DSL package version | `0.10.0` (npm) / `0.7.0` (git tag) |
 | License | MIT (Copyright (c) 2026 THU-MAIC) |
@@ -37,20 +37,22 @@ built from the same MIT-licensed source.
 
 ### Classroom Fixtures
 
-| File | Source | Description |
-|------|--------|-------------|
-| `stage.json` | Synthesized from `@openmaic/dsl` Stage type + eval scenarios | A complete Stage with 3 agents (teacher, assistant, student) |
-| `scene-slide.json` | Derived from `eval/orchestration/scenarios/answer-content.json` case `opening_lecture_override_math` | Slide scene with text + LaTeX elements and speech/spotlight actions |
-| `scene-quiz.json` | Synthesized from `@openmaic/dsl` QuizContent type + test patterns | Quiz scene with single-choice, multiple-choice, and short-answer questions |
+| File | Source | SHA-256 | Description |
+|------|--------|---------|-------------|
+| `stage.json` | Project compatibility fixture synthesized from `@openmaic/dsl` Stage type + eval scenarios | `ef69ad92050c08c3b2703a3b905825e555746c79d00c44f1eff066a79c38f03f` | A complete Stage with 3 agents (teacher, assistant, student) |
+| `scene-slide.json` | Project compatibility fixture derived from `eval/orchestration/scenarios/answer-content.json`, case `opening_lecture_override_math` | `1db1c527d17723e432391f80ac913ec4f56fa369e5436f5f9a96bdb9a493f9b0` | Slide scene with text + LaTeX elements and speech/spotlight actions |
+| `scene-quiz.json` | Project compatibility fixture synthesized from `@openmaic/dsl` QuizContent type + test patterns | `cb6cd83a8c2e197f9380f39d69635842bcfd0f53949f79669d6fd6594d48b88b` | Quiz scene with single-choice, multiple-choice, and short-answer questions |
 
-**Note on fixture provenance:** The upstream repository does not contain
+**Fixture classification:** The upstream repository does not contain
 standalone `.json` classroom fixture files. Classroom data is embedded inline in
 TypeScript test files (`packages/@openmaic/dsl/test/*.test.ts`) and eval
 scenarios (`eval/orchestration/scenarios/*.json`). The slide scene is derived
 from the eval scenario data (which carries real slide content used in production
 eval runs). The quiz scene is synthesized from the upstream DSL types and test
 patterns because no standalone quiz JSON fixture exists in the upstream.
-Required structural fields absent from the source data (e.g., `stageId`,
+These are therefore **project compatibility fixtures**, not claimed to be
+verbatim upstream classroom fixtures. Required structural fields absent from
+the source data (e.g., `stageId`,
 `order`, `viewportSize`, `theme`) were added with reasonable defaults consistent
 with the upstream schema; all field names and enum tags match the upstream wire
 format exactly.

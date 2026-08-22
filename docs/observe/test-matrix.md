@@ -54,11 +54,11 @@ Source: M0-04 task card; `AGENTS.md` invariants 3 and 4.
 | 2.5 | Current version writable | M0-04 card §格式要求5 | `manifest_tests.rs::current_version_is_writable` | Pass |
 | 2.6 | Newer version refuses save | M0-04 card §格式要求5; invariant 4 | `container_tests.rs::newer_format_version_rejects_save` | Pass |
 | 2.7 | Missing manifest/stage errors | M0-04 card §格式要求6 | `container_tests.rs::missing_manifest_is_error`, `missing_stage_is_error` | Pass |
-| 2.8 | Duplicate core entry errors | M0-04 card §格式要求6 | `container_tests.rs::duplicate_manifest_is_error` | Pass |
+| 2.8 | Duplicate manifest/stage/scene entry errors | M0-04 card §格式要求6 | `container_tests.rs::duplicate_manifest_is_error`, `duplicate_stage_is_error`; `scenes_tests.rs::duplicate_scene_entry_is_error` | Pass |
 | 2.9 | Bad JSON error | M0-04 card §格式要求6 | `container_tests.rs::bad_json_is_error` | Pass |
 | 2.10 | Bad ZIP error (no panic) | M0-04 card §格式要求6 | `container_tests.rs::bad_zip_is_error` | Pass |
 | 2.11 | Dangerous entry name (zip-slip) | M0-04 card §安全要求 | `container_tests.rs::unsafe_entry_name_is_error` | Pass |
-| 2.12 | Entry size / count limits | M0-04 card §安全要求 | `container_tests.rs::entry_size_limit_enforced`, `entry_count_limit_enforced` | Pass |
+| 2.12 | Entry size / count / total expanded-size limits | M0-04 card §安全要求; M0-08 §3 | `container_tests.rs::entry_size_limit_enforced`, `entry_count_limit_enforced`, `total_uncompressed_size_limit_is_enforced_for_compressed_input` | Pass |
 | 2.13 | All errors are typed enums | M0-04 card §验收标准2 | compile-time (`FormatError`); no `Result<_, String>` in crate | Pass |
 
 ## 3. Runtime JSONL tests
@@ -76,6 +76,7 @@ Source: M0-05 task card; `AGENTS.md` invariant 8; `docs/design.md` §4.4.
 | 3.7 | Mixed `contentRev` records readable, old bytes untouched | M0-05 card §验收标准5 | `runtime_tests.rs::mixed_versions_are_readable_and_unmodified` | Pass |
 | 3.8 | No update/delete/replace API exposed | M0-05 card §验收标准6; invariant 8 | Public API review (`RuntimeLog` has only `append`) | Pass |
 | 3.9 | Empty log safe | M0-05 card §8 (空文件) | `runtime_tests.rs::empty_log_has_no_records` | Pass |
+| 3.10 | `runtimeDslVersion` required on every record | DSL runtime version line; compatibility §5 | `runtime_tests.rs::every_runtime_record_requires_a_runtime_contract_stamp` | Pass |
 
 ## 4. Engineering gate negative tests
 
@@ -83,17 +84,17 @@ Source: M0-06 task card; `AGENTS.md` invariants 1, 5, 6, 7.
 
 | # | Gate | Violation injected | Expected | Status |
 |---|------|--------------------|----------|--------|
-| 4.1 | `check-dsl-deps.sh` | non-whitelist dep in `oc-dsl/Cargo.toml` | non-zero + reason | Pass (manual injection verified) |
-| 4.2 | `check-dsl-deps.sh` | `tokio::` / `std::fs` in `oc-dsl/src` | non-zero + reason | Pass (manual injection verified) |
-| 4.3 | `check-cli-thin.sh` | `oc-cli` depends on `oc-dsl` | non-zero + reason | Pass (manual injection verified) |
-| 4.4 | `check-cli-thin.sh` | `oc-cli/src` imports `oc_generate::` | non-zero + reason | Pass (manual injection verified) |
-| 4.5 | `check-file-size.sh` | 801-line `.rs` file | non-zero + path + line count | Pass (temp fixture verified) |
-| 4.6 | `check-version-sync.sh` | crate declares `version = "9.9.9"` | non-zero + reason | Pass (manual injection verified) |
-| 4.7 | `check-typed-errors.sh` | `Result<(), String>` in source | non-zero + location | Pass (temp fixture verified) |
+| 4.1 | `check-dsl-deps.sh` | non-whitelist dep in `oc-dsl/Cargo.toml` | non-zero + reason | Pass (`tools/tests/check-gates.sh`) |
+| 4.2 | `check-dsl-deps.sh` | `tokio::` / `std::fs` in `oc-dsl/src` | non-zero + reason | Pass (`tools/tests/check-gates.sh`) |
+| 4.3 | `check-cli-thin.sh` | `oc-cli` depends on `oc-dsl` | non-zero + reason | Pass (`tools/tests/check-gates.sh`) |
+| 4.4 | `check-cli-thin.sh` | `oc-cli/src` imports `oc_generate::` | non-zero + reason | Pass (`tools/tests/check-gates.sh`) |
+| 4.5 | `check-file-size.sh` | 801-line untracked `.rs` file | non-zero + path + line count | Pass (`tools/tests/check-gates.sh`) |
+| 4.6 | `check-version-sync.sh` | crate declares `version = "9.9.9"` | non-zero + reason | Pass (`tools/tests/check-gates.sh`) |
+| 4.7 | `check-typed-errors.sh` | untracked `Result<(), String>` source | non-zero + location | Pass (`tools/tests/check-gates.sh`) |
 | 4.8 | `check-all.sh` | clean workspace | zero + all OK | Pass |
 
-Negative injections were verified with temporary fixtures or reversible test
-data and are not committed as failing tests.
+`tools/tests/check-gates.sh` executes every negative case against temporary
+workspaces without touching this checkout.
 
 ## 5. Architecture invariants evidence
 
@@ -113,10 +114,10 @@ data and are not committed as failing tests.
 
 ## Summary
 
-- Pass: 48 rows
+- Pass: 57 rows
 - Fail: 0
 - Blocked: 0
 - Missing: 0
 
-All non-blocking tests are deterministic, offline-capable, and independent of
-execution order (no shared mutable state, no system clock, no network).
+All non-blocking Rust tests are deterministic, offline-capable, and independent
+of execution order (no shared mutable state, no system clock, no network).

@@ -4,7 +4,9 @@
 
 - workspace 版本：`0.1.0`（证据：根 `Cargo.toml`）。
 - 设计阶段：M0（证据：`docs/design.md` §13）。
-- 实现状态：M0-01 ~ M0-07 全部完成并通过验证；M1–M4 未启动。
+- 实现状态：M0 的 DSL/容器/runtime 实现与集成链已完成；M0-01 的“真实上游课堂
+  fixture”验收因上游未提供独立 fixture 而不适用，项目 fixture 已明确分类和固定哈希；
+  M1–M4 未启动。
 
 ## 已有内容
 
@@ -13,7 +15,8 @@
 - Rust 1.90 toolchain、rustfmt、cargo-deny 基础配置已存在。
 - CLI 当前只打印 `opencourse <version>`。
 - 设计已覆盖 `.cr`、DSL、生成、播放、辅导、runtime、analytics、MCP/CLI 和里程碑。
-- OpenMAIC v0.3.2 (commit `b4834f5c`) 契约已固定：schema、fixture、兼容性文档、NOTICE。
+- OpenMAIC v0.3.2 (release commit `673af15`) 契约已固定：schema、项目兼容 fixture、
+  兼容性文档、NOTICE。
 - `oc-dsl`：Stage/Scene/Action 类型、validate/normalize/migrate 纯函数族。
 - `oc-format`：Manifest、`.cr` ZIP 容器 raw-preserving 读写、runtime JSONL append-only。
 - 边界脚本 `tools/check-*.sh` 全部落地；CI YAML 三 OS 矩阵。
@@ -35,14 +38,13 @@
    `CARGO_HOME=/tmp/cargo-home` 的缓存副本才能解析；CI 使用正常 registry
    不受影响。
 3. M0-02 的“Concurrent work observed”状态尚未由协调者确认 owner。
-4. `duplicate stage.json` 测试目前只有实现逻辑覆盖（与 duplicate manifest
-   共用同一检测路径），没有独立 fixture。
+4. `runtime/*.jsonl` 单行长度目前受 ZIP entry 总大小限制，但尚未建立更小的独立行长度
+   限制；M1 如需接收不可信、超大单事件，应先定义该限制和错误契约。
 
 ## 下一步建议
 
-1. 协调者确认 M0-02/M0-03 实现归属并更新任务索引状态。
-2. 开始拆分 M1（`oc-generate`）任务卡，依赖 M0 的 DSL、容器、runtime 契约。
-3. 在具备 cargo-deny 的环境补跑 `cargo deny check`。
+1. 在具备正常 registry 的环境补跑 `cargo deny check`，并观察首次 GitHub CI。
+2. 开始 M1（`oc-generate`）任务卡，依赖 M0 的 DSL、容器、runtime 契约。
 
 ## 最近验证结果
 
