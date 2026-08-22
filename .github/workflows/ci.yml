@@ -1,0 +1,92 @@
+name: CI
+
+# Verify every commit and pull request across the three target platforms.
+# No secrets, no deployments, no releases — this is validation-only.
+#
+# Commands must match `AGENTS.md` and `docs/design.md` §7.
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+env:
+  CARGO_TERM_COLOR: always
+  # Keep the Rust version in sync with rust-toolchain.toml.
+  RUST_TOOLCHAIN: "1.90"
+
+jobs:
+  # ── Build & test matrix (Linux, macOS, Windows) ─────────────────────────
+  build-and-test:
+    name: ${{ matrix.os }} / rust ${{ matrix.toolchain }}
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest, windows-latest]
+        toolchain: ["1.90"]
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install Rust toolchain
+        uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: ${{ matrix.toolchain }}
+          components: rustfmt, clippy
+
+      - name: Cache Cargo home
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+          key: ${{ runner.os }}-cargo-${{ hashFiles('**/Cargo.lock') }}
+          restore-keys: |
+            ${{ runner.os }}-cargo-
+
+      - name: Cache target
+        uses: actions/cache@v4
+        with:
+          path: target
+          key: ${{ runner.os }}-target-${{ matrix.toolchain }}-${{ hashFiles('**/Cargo.lock') }}
+          restore-keys: |
+            ${{ runner.os }}-target-${{ matrix.toolchain }}-
+
+      - name: Check formatting
+        run: cargo fmt --check
+
+      - name: Check compilation
+        run: cargo check --workspace
+
+      - name: Build (default members)
+        run: cargo build
+
+      - name: Run tests
+        run: cargo test --workspace
+
+      - name: Clippy
+        run: cargo clippy --workspace -- -D warnings
+
+  # ── Boundary scripts (Linux only) ───────────────────────────────────────
+  boundary-checks:
+    name: boundary checks
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Run architecture boundary scripts
+        run: |
+          chmod +x tools/check-*.sh
+          tools/check-all.sh
+
+  # ── License and dependency audit (Linux only) ───────────────────────────
+  cargo-deny:
+    name: cargo-deny
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: EmbarkStudios/cargo-deny-action@v2
+        with:
+          command: check
+          arguments: --all-features
+          command-arguments: ""
