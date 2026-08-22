@@ -1,0 +1,47 @@
+{
+  "id": "scene-actions-1",
+  "stageId": "stage-1",
+  "title": "Actions demo",
+  "order": 3,
+  "contentRev": 1,
+  "type": "slide",
+  "content": {
+    "type": "slide",
+    "schemaVersion": 1,
+    "canvas": {
+      "id": "slide-actions-1",
+      "viewportSize": 1280,
+      "viewportRatio": 1.6,
+      "theme": {
+        "backgroundColor": "#ffffff",
+        "themeColors": ["#5b9bd5"],
+        "fontColor": "#333333",
+        "fontName": "Microsoft YaHei"
+      },
+      "elements": []
+    }
+  },
+  "actions": [
+    { "id": "a1", "type": "spotlight", "elementId": "el-1" },
+    { "id": "a2", "type": "laser", "elementId": "el-1", "color": "#ff0000" },
+    { "id": "a3", "type": "speech", "text": "Hello", "speed": 1.0, "voice": "female" },
+    { "id": "a4", "type": "wb_open" },
+    { "id": "a5", "type": "wb_draw_text", "content": "<p>x</p>", "x": 10, "y": 20 },
+    { "id": "a6", "type": "wb_draw_shape", "shape": "rectangle", "x": 0, "y": 0, "width": 100, "height": 50 },
+    { "id": "a7", "type": "wb_draw_chart", "chartType": "bar", "x": 0, "y": 0, "width": 200, "height": 100, "data": { "labels": ["a"], "legends": ["s"], "series": [[1]] } },
+    { "id": "a8", "type": "wb_draw_latex", "latex": "E=mc^2", "x": 0, "y": 0 },
+    { "id": "a9", "type": "wb_draw_table", "x": 0, "y": 0, "width": 300, "height": 100, "data": [["h1"], ["c1"]] },
+    { "id": "a10", "type": "wb_draw_line", "startX": 0, "startY": 0, "endX": 100, "endY": 100 },
+    { "id": "a11", "type": "wb_draw_code", "language": "python", "code": "x=1", "x": 0, "y": 0 },
+    { "id": "a12", "type": "wb_edit_code", "elementId": "code-1", "operation": "insert_after", "lineId": "L1", "content": "y=2" },
+    { "id": "a13", "type": "wb_clear" },
+    { "id": "a14", "type": "wb_delete", "elementId": "el-x" },
+    { "id": "a15", "type": "wb_close" },
+    { "id": "a16", "type": "play_video", "elementId": "video-1" },
+    { "id": "a17", "type": "discussion", "topic": "Interpretation of QM", "prompt": "Discuss", "agentId": "agent-a" },
+    { "id": "a18", "type": "widget_highlight", "target": "#el", "content": "Look here" },
+    { "id": "a19", "type": "widget_setState", "state": { "speed": 2, "on": true } },
+    { "id": "a20", "type": "widget_annotation", "target": "#el" },
+    { "id": "a21", "type": "widget_reveal", "target": "#el" }
+  ]
+}

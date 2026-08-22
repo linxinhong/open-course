@@ -1,0 +1,48 @@
+{
+  "id": "scene-quiz-1",
+  "stageId": "stage-1",
+  "title": "Quiz: Basics",
+  "order": 2,
+  "contentRev": 1,
+  "type": "quiz",
+  "content": {
+    "type": "quiz",
+    "questions": [
+      {
+        "id": "q1",
+        "type": "single",
+        "question": "What is a photon?",
+        "options": [
+          { "label": "A particle of light", "value": "A" },
+          { "label": "A wave", "value": "B" }
+        ],
+        "answer": ["A"],
+        "analysis": "A photon is a quantum of light.",
+        "hasAnswer": true,
+        "points": 1
+      },
+      {
+        "id": "q2",
+        "type": "multiple",
+        "question": "Select all fermions:",
+        "options": [
+          { "label": "Electron", "value": "A" },
+          { "label": "Photon", "value": "B" },
+          { "label": "Quark", "value": "C" }
+        ],
+        "answer": ["A", "C"],
+        "hasAnswer": true,
+        "points": 2
+      },
+      {
+        "id": "q3",
+        "type": "short_answer",
+        "question": "Define superposition.",
+        "commentPrompt": "Accept any correct description.",
+        "hasAnswer": false
+      }
+    ]
+  },
+  "createdAt": 1750000000000,
+  "updatedAt": 1750000000000
+}

@@ -1,0 +1,86 @@
+{
+  "id": "scene-slide-1",
+  "stageId": "stage-1",
+  "title": "Intro Slide",
+  "order": 1,
+  "contentRev": 2,
+  "type": "slide",
+  "content": {
+    "type": "slide",
+    "schemaVersion": 1,
+    "canvas": {
+      "id": "slide-1",
+      "viewportSize": 1280,
+      "viewportRatio": 1.6,
+      "theme": {
+        "backgroundColor": "#ffffff",
+        "themeColors": ["#5b9bd5", "#ed7d31"],
+        "fontColor": "#333333",
+        "fontName": "Microsoft YaHei"
+      },
+      "elements": [
+        {
+          "type": "text",
+          "id": "el-text-1",
+          "left": 100,
+          "top": 80,
+          "width": 600,
+          "height": 80,
+          "rotate": 0,
+          "content": "<p>Hello</p>",
+          "defaultFontName": "Microsoft YaHei",
+          "defaultColor": "#333333",
+          "lineHeight": 1.5
+        },
+        {
+          "type": "shape",
+          "id": "el-shape-1",
+          "left": 100,
+          "top": 200,
+          "width": 200,
+          "height": 100,
+          "rotate": 0,
+          "viewBox": [1000, 1000],
+          "path": "M0 0 L1000 0 L1000 1000 L0 1000 Z",
+          "fixedRatio": false,
+          "fill": "#5b9bd5"
+        }
+      ],
+      "background": {
+        "type": "solid",
+        "color": "#ffffff"
+      },
+      "turningMode": "fade",
+      "type": "cover",
+      "script": "Welcome to the course."
+    }
+  },
+  "actions": [
+    {
+      "id": "act-1",
+      "type": "spotlight",
+      "elementId": "el-text-1",
+      "dimOpacity": 0.5
+    },
+    {
+      "id": "act-2",
+      "type": "speech",
+      "text": "Welcome to quantum basics.",
+      "speed": 1.0
+    }
+  ],
+  "whiteboards": [
+    {
+      "id": "wb-1",
+      "viewportSize": 1280,
+      "viewportRatio": 1.6,
+      "elements": []
+    }
+  ],
+  "multiAgent": {
+    "enabled": false,
+    "agentIds": []
+  },
+  "createdAt": 1750000000000,
+  "updatedAt": 1750000000000
+}

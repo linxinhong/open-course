@@ -1,0 +1,28 @@
+{
+  "id": "stage-1",
+  "name": "Quantum Basics",
+  "description": "An introduction to quantum physics.",
+  "createdAt": 1750000000000,
+  "updatedAt": 1750000000000,
+  "languageDirective": "zh-CN",
+  "style": "minimal",
+  "whiteboard": [],
+  "videoManifest": {
+    "media-ref-1": { "type": "video", "prompt": "Render an atom", "aspectRatio": "16:9" }
+  },
+  "agentIds": ["agent-a"],
+  "generatedAgentConfigs": [
+    {
+      "id": "agent-a",
+      "name": "Dr. Yang",
+      "role": "tutor",
+      "persona": "Patient explainer",
+      "avatar": "avatar-a.png",
+      "color": "#5b9bd5",
+      "priority": 1,
+      "voiceDesign": { "identity": "female adult", "texture": "warm", "delivery": "calm" }
+    }
+  ],
+  "interactiveMode": false,
+  "taskEngineMode": false
+}
