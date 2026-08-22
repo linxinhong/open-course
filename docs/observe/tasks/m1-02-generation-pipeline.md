@@ -2,7 +2,7 @@
 
 ## 状态
 
-in_progress
+completed
 
 ## 目标
 
@@ -85,3 +85,15 @@ L3（模型不可信输入、状态机与 DSL 契约）。
 
 报告状态机阶段、retry/repair 规则、prompt 来源、公开生成产物、确定性证据和测试结果；
 不得提交或 push，除非用户另行授权。
+
+## 完成证据（2026-08-22）
+
+- `CourseGenerator` 以 outline → scene 的有限顺序调用 Provider；每次调用保存 prompt
+  snapshot 与阶段/尝试事件，模型 JSON 只在解析并通过 `oc-dsl` 校验后进入 Course。
+- scene 解析或 DSL 校验失败时仅重试该 scene 阶段，次数由请求显式控制（默认一次 repair）。
+- `regenerate_scene` 以不可变输入运行；成功时固定 `id`、`stageId`、`order` 并精确递增
+  `contentRev`，失败不可能改写输入 Scene。
+- 通过：`cargo test -p oc-generate pipeline --offline`（4 passed）、
+  `cargo check --workspace --offline`、
+  `cargo clippy -p oc-generate --all-targets --offline -- -D warnings`、
+  `cargo test --workspace --offline`（112 passed）、`tools/check-all.sh`。

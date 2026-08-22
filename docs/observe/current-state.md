@@ -7,7 +7,8 @@
   `docs/observe/tasks/m1-tasks.yaml`）。
 - 实现状态：M0 的 DSL/容器/runtime 实现与集成链已完成；M0-01 的“真实上游课堂
   fixture”验收因上游未提供独立 fixture 而不适用，项目 fixture 已明确分类和固定哈希；
-  M1-01（Provider 边界）已完成；M1-02（生成状态机）正在实现，M1-03～04 pending；
+  M1-01（Provider 边界）和 M1-02（生成状态机）已完成；M1-03（MCP 命令层）ready，
+  M1-04 pending；
   M2–M4 未启动。
 
 ## 已有内容

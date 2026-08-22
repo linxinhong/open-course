@@ -45,8 +45,8 @@ M1-01 Provider 边界
 | ID | 任务 | 状态 | 前置 | 主要所有权 |
 |---|---|---|---|---|
 | M1-01 | [建立 LLM Provider 边界与首个生产适配器](m1-01-provider-contract.md) | Completed | M0 | `oc-generate` Provider/transport |
-| M1-02 | [实现课程生成与 Scene 重生成状态机](m1-02-generation-pipeline.md) | in_progress | M1-01 | `oc-generate` pipeline/prompt |
-| M1-03 | [实现课程创建、查看与重生成命令层](m1-03-mcp-course-tools.md) | pending | M1-02 | `oc-mcp` 与必要 format 接缝 |
+| M1-02 | [实现课程生成与 Scene 重生成状态机](m1-02-generation-pipeline.md) | Completed | M1-01 | `oc-generate` pipeline/prompt |
+| M1-03 | [实现课程创建、查看与重生成命令层](m1-03-mcp-course-tools.md) | Ready | M1-02 | `oc-mcp` 与必要 format 接缝 |
 | M1-04 | [接通薄 CLI 并执行生成链验收](m1-04-cli-integration-acceptance.md) | pending | M1-03 | `oc-cli`、跨层测试/状态文档 |
 
 M1 的领取状态、验证证据和依赖刷新以 `m1-tasks.yaml` 为单一来源；README 仅作为人工索引。

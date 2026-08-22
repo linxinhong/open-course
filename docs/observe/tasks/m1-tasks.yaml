@@ -28,20 +28,23 @@ tasks:
   - id: M1-02
     title: Implement course generation and scene regeneration state machine
     card: m1-02-generation-pipeline.md
-    status: in_progress
+    status: completed
     dependencies: [M1-01]
     risk_level: L3
     result:
       owner: codex
       attempts: 0
-      completed_at: null
-      evidence: []
+      completed_at: 2026-08-22T10:35:00+08:00
+      evidence:
+        - cargo test -p oc-generate pipeline --offline (4 passed)
+        - cargo check --workspace --offline and clippy -p oc-generate (pass)
+        - cargo test --workspace --offline (112 passed); tools/check-all.sh (5/5)
       follow_up_candidates: []
 
   - id: M1-03
     title: Implement MCP course create, outline, and regeneration commands
     card: m1-03-mcp-course-tools.md
-    status: pending
+    status: ready
     dependencies: [M1-02]
     risk_level: L3
     result:
