@@ -1,0 +1,3581 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$ref": "#/definitions/SerializedScene",
+  "definitions": {
+    "SerializedScene": {
+      "anyOf": [
+        {
+          "$ref": "#/definitions/Scene%3CAction%2CSlideContent%3E"
+        },
+        {
+          "$ref": "#/definitions/Scene%3CAction%2CQuizContent%3E"
+        },
+        {
+          "$ref": "#/definitions/Scene%3CAction%2CInteractiveContent%3E"
+        },
+        {
+          "$ref": "#/definitions/Scene%3CAction%2CPBLContent%3E"
+        }
+      ]
+    },
+    "Scene<Action,SlideContent>": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "type": {
+          "type": "string",
+          "const": "slide"
+        },
+        "content": {
+          "$ref": "#/definitions/SlideContent"
+        },
+        "id": {
+          "type": "string"
+        },
+        "stageId": {
+          "type": "string"
+        },
+        "title": {
+          "type": "string"
+        },
+        "order": {
+          "type": "number"
+        },
+        "actions": {
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/Action"
+          }
+        },
+        "whiteboards": {
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/Slide"
+          }
+        },
+        "multiAgent": {
+          "$ref": "#/definitions/MultiAgentConfig"
+        },
+        "createdAt": {
+          "type": "number"
+        },
+        "updatedAt": {
+          "type": "number"
+        }
+      },
+      "required": [
+        "content",
+        "id",
+        "order",
+        "stageId",
+        "title",
+        "type"
+      ],
+      "description": "Scene - Represents a single page/scene in the course.\n\nThe scene-level `type` discriminant is **bound to its `content`**: a slide-typed scene must carry `SlideContent`, a quiz-typed scene `QuizContent`, and so on. This is a real invariant — consumers branch on `scene.type` and then read `scene.content` as the matching shape — so the contract enforces it at the type level rather than leaving the two free to disagree.\n\nImplemented as a distributive conditional over `TContent`: the binding holds per member of the content union, so the default `Scene<Action, SlideContent | QuizContent>` is `({ type: 'slide'; content: SlideContent } | { type: 'quiz'; content: QuizContent }) & SceneCore`; consumers compose the exported interactive and PBL types into `TContent`, and every member ties its own `type` to its shape.\n\n```ts // app side — widen content; widen actions only if the app adds its own type AppScene = Scene<Action, AppSceneContent>; ```\n\nSkeleton-only consumers that reject actions entirely can still opt out with `Scene<never, …>`."
+    },
+    "SlideContent": {
+      "type": "object",
+      "properties": {
+        "type": {
+          "type": "string",
+          "const": "slide"
+        },
+        "schemaVersion": {
+          "type": "number"
+        },
+        "canvas": {
+          "$ref": "#/definitions/Slide"
+        }
+      },
+      "required": [
+        "type",
+        "canvas"
+      ],
+      "additionalProperties": false,
+      "description": "Slide content - PPTist Canvas data.\n\n`schemaVersion` tags the on-disk shape of this content so future schema changes can ship behind a migration step (see the app's `migrateSlideContent`). Optional for backward compatibility — legacy / pre-versioning data lacks the field and the app normalizes it."
+    },
+    "Slide": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "viewportSize": {
+          "type": "number"
+        },
+        "viewportRatio": {
+          "type": "number"
+        },
+        "theme": {
+          "$ref": "#/definitions/SlideTheme"
+        },
+        "elements": {
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/PPTElement"
+          }
+        },
+        "background": {
+          "$ref": "#/definitions/SlideBackground"
+        },
+        "animations": {
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/PPTAnimation"
+          }
+        },
+        "turningMode": {
+          "$ref": "#/definitions/TurningMode"
+        },
+        "sectionTag": {
+          "$ref": "#/definitions/SectionTag"
+        },
+        "type": {
+          "$ref": "#/definitions/SlideType"
+        },
+        "script": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "viewportSize",
+        "viewportRatio",
+        "theme",
+        "elements"
+      ],
+      "additionalProperties": false,
+      "description": "幻灯片页面\n\nid: 页面ID\n\nviewportSize: 视口大小\n\nviewportRatio: 视口宽高比\n\ntheme: 幻灯片主题\n\nelements: 元素集合\n\nbackground?: 页面背景\n\nanimations?: 元素动画集合\n\nturningMode?: 翻页方式\n\nsectionTag?: 章节标签\n\ntype?: 页面类型\n\nNOTE on `viewportSize` / `viewportRatio` / `theme`: these are *required* in the canonical contract (matching the app + renderer). The importer parses partial slides and only fills these defaults in `parsedToSlides`; that is an importer-internal staging concern and must not leak into the DSL output."
+    },
+    "SlideTheme": {
+      "type": "object",
+      "properties": {
+        "backgroundColor": {
+          "type": "string"
+        },
+        "themeColors": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "fontColor": {
+          "type": "string"
+        },
+        "fontName": {
+          "type": "string"
+        },
+        "outline": {
+          "$ref": "#/definitions/PPTElementOutline"
+        },
+        "shadow": {
+          "$ref": "#/definitions/PPTElementShadow"
+        }
+      },
+      "required": [
+        "backgroundColor",
+        "themeColors",
+        "fontColor",
+        "fontName"
+      ],
+      "additionalProperties": false,
+      "description": "幻灯片主题\n\nbackgroundColor: 页面背景颜色\n\nthemeColor: 主题色，用于默认创建的形状颜色等\n\nfontColor: 字体颜色\n\nfontName: 字体"
+    },
+    "PPTElementOutline": {
+      "type": "object",
+      "properties": {
+        "style": {
+          "$ref": "#/definitions/LineStyleType"
+        },
+        "width": {
+          "type": "number"
+        },
+        "color": {
+          "type": "string"
+        }
+      },
+      "additionalProperties": false,
+      "description": "元素边框\n\nstyle?: 边框样式（实线或虚线）\n\nwidth?: 边框宽度\n\ncolor?: 边框颜色"
+    },
+    "LineStyleType": {
+      "type": "string",
+      "enum": [
+        "solid",
+        "dashed",
+        "dotted"
+      ]
+    },
+    "PPTElementShadow": {
+      "type": "object",
+      "properties": {
+        "h": {
+          "type": "number"
+        },
+        "v": {
+          "type": "number"
+        },
+        "blur": {
+          "type": "number"
+        },
+        "color": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "h",
+        "v",
+        "blur",
+        "color"
+      ],
+      "additionalProperties": false,
+      "description": "元素阴影\n\nh: 水平偏移量\n\nv: 垂直偏移量\n\nblur: 模糊程度\n\ncolor: 阴影颜色"
+    },
+    "PPTElement": {
+      "anyOf": [
+        {
+          "$ref": "#/definitions/PPTTextElement"
+        },
+        {
+          "$ref": "#/definitions/PPTImageElement"
+        },
+        {
+          "$ref": "#/definitions/PPTShapeElement"
+        },
+        {
+          "$ref": "#/definitions/PPTLineElement"
+        },
+        {
+          "$ref": "#/definitions/PPTChartElement"
+        },
+        {
+          "$ref": "#/definitions/PPTTableElement"
+        },
+        {
+          "$ref": "#/definitions/PPTLatexElement"
+        },
+        {
+          "$ref": "#/definitions/PPTVideoElement"
+        },
+        {
+          "$ref": "#/definitions/PPTAudioElement"
+        },
+        {
+          "$ref": "#/definitions/PPTCodeElement"
+        }
+      ]
+    },
+    "PPTTextElement": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "left": {
+          "type": "number"
+        },
+        "top": {
+          "type": "number"
+        },
+        "lock": {
+          "type": "boolean"
+        },
+        "groupId": {
+          "type": "string"
+        },
+        "width": {
+          "type": "number"
+        },
+        "height": {
+          "type": "number"
+        },
+        "rotate": {
+          "type": "number"
+        },
+        "link": {
+          "$ref": "#/definitions/PPTElementLink"
+        },
+        "name": {
+          "type": "string"
+        },
+        "type": {
+          "type": "string",
+          "const": "text"
+        },
+        "content": {
+          "type": "string",
+          "default": ""
+        },
+        "defaultFontName": {
+          "type": "string",
+          "default": "Microsoft YaHei"
+        },
+        "defaultColor": {
+          "type": "string",
+          "default": "#333333"
+        },
+        "outline": {
+          "$ref": "#/definitions/PPTElementOutline"
+        },
+        "fill": {
+          "type": "string"
+        },
+        "lineHeight": {
+          "type": "number"
+        },
+        "wordSpace": {
+          "type": "number"
+        },
+        "opacity": {
+          "type": "number"
+        },
+        "shadow": {
+          "$ref": "#/definitions/PPTElementShadow"
+        },
+        "paragraphSpace": {
+          "type": "number"
+        },
+        "vertical": {
+          "type": "boolean"
+        },
+        "textType": {
+          "$ref": "#/definitions/TextType"
+        },
+        "vAlign": {
+          "type": "string",
+          "enum": [
+            "top",
+            "middle",
+            "bottom"
+          ]
+        }
+      },
+      "required": [
+        "content",
+        "defaultColor",
+        "defaultFontName",
+        "height",
+        "id",
+        "left",
+        "rotate",
+        "top",
+        "type",
+        "width"
+      ],
+      "additionalProperties": false,
+      "description": "文本元素\n\ntype: 元素类型（text）\n\ncontent: 文本内容（HTML字符串）\n\ndefaultFontName: 默认字体（会被文本内容中的HTML内联样式覆盖）\n\ndefaultColor: 默认颜色（会被文本内容中的HTML内联样式覆盖）\n\noutline?: 边框\n\nfill?: 填充色\n\nlineHeight?: 行高（倍），默认1.5\n\nwordSpace?: 字间距，默认0\n\nopacity?: 不透明度，默认1\n\nshadow?: 阴影\n\nparagraphSpace?: 段间距，默认 5px\n\nvertical?: 竖向文本\n\ntextType?: 文本类型"
+    },
+    "PPTElementLink": {
+      "type": "object",
+      "properties": {
+        "type": {
+          "$ref": "#/definitions/ElementLinkType"
+        },
+        "target": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "type",
+        "target"
+      ],
+      "additionalProperties": false,
+      "description": "元素超链接\n\ntype: 链接类型（网页、幻灯片页面）\n\ntarget: 目标地址（网页链接、幻灯片页面ID）"
+    },
+    "ElementLinkType": {
+      "type": "string",
+      "enum": [
+        "web",
+        "slide"
+      ]
+    },
+    "TextType": {
+      "type": "string",
+      "enum": [
+        "title",
+        "subtitle",
+        "content",
+        "item",
+        "itemTitle",
+        "notes",
+        "header",
+        "footer",
+        "partNumber",
+        "itemNumber"
+      ]
+    },
+    "PPTImageElement": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "left": {
+          "type": "number"
+        },
+        "top": {
+          "type": "number"
+        },
+        "lock": {
+          "type": "boolean"
+        },
+        "groupId": {
+          "type": "string"
+        },
+        "width": {
+          "type": "number"
+        },
+        "height": {
+          "type": "number"
+        },
+        "rotate": {
+          "type": "number"
+        },
+        "link": {
+          "$ref": "#/definitions/PPTElementLink"
+        },
+        "name": {
+          "type": "string"
+        },
+        "type": {
+          "type": "string",
+          "const": "image"
+        },
+        "fixedRatio": {
+          "type": "boolean",
+          "default": true
+        },
+        "src": {
+          "$ref": "#/definitions/AssetRef",
+          "description": "An asset reference. Legacy documents and import/render paths also store placeholder ids or concrete URLs here; such values are foreign to the asset pool and are addressed by later delivery-plan steps."
+        },
+        "outline": {
+          "$ref": "#/definitions/PPTElementOutline"
+        },
+        "filters": {
+          "$ref": "#/definitions/ImageElementFilters"
+        },
+        "clip": {
+          "$ref": "#/definitions/ImageElementClip"
+        },
+        "flipH": {
+          "type": "boolean"
+        },
+        "flipV": {
+          "type": "boolean"
+        },
+        "shadow": {
+          "$ref": "#/definitions/PPTElementShadow"
+        },
+        "radius": {
+          "type": "number"
+        },
+        "colorMask": {
+          "type": "string"
+        },
+        "imageType": {
+          "$ref": "#/definitions/ImageType"
+        },
+        "softEdge": {
+          "type": "number"
+        }
+      },
+      "required": [
+        "fixedRatio",
+        "height",
+        "id",
+        "left",
+        "rotate",
+        "src",
+        "top",
+        "type",
+        "width"
+      ],
+      "additionalProperties": false,
+      "description": "图片元素\n\ntype: 元素类型（image）\n\nfixedRatio: 固定图片宽高比例\n\nsrc: 图片地址\n\noutline?: 边框\n\nfilters?: 图片滤镜\n\nclip?: 裁剪信息\n\nflipH?: 水平翻转\n\nflipV?: 垂直翻转\n\nshadow?: 阴影\n\nradius?: 圆角半径\n\ncolorMask?: 颜色蒙版\n\nimageType?: 图片类型"
+    },
+    "AssetRef": {
+      "type": "string",
+      "description": "A stable, backend-agnostic handle to a stored asset: an identifier the provider **allocated** at `put` time, opaque to everyone else. A plain string so it embeds cleanly in DSL documents (e.g. `PPTImageElement.src`, `PPTVideoElement.mediaRef`).\n\nAllocated, not derived: a ref says nothing about the bytes behind it. That is what lets a richer implementation regenerate or replace those bytes without invalidating a single document pointing at the ref, and lets one set of bytes carry several refs with different metadata. A provider may still store identical bytes once internally, but that is a property of its storage layer, not of the ref.\n\nThe ref domain is unconstrained: any string may be handed to `resolve` or `remove`, and a ref the provider never issued is simply one that resolves to nothing."
+    },
+    "ImageElementFilters": {
+      "type": "object",
+      "properties": {
+        "blur": {
+          "type": "string"
+        },
+        "brightness": {
+          "type": "string"
+        },
+        "contrast": {
+          "type": "string"
+        },
+        "grayscale": {
+          "type": "string"
+        },
+        "saturate": {
+          "type": "string"
+        },
+        "hue-rotate": {
+          "type": "string"
+        },
+        "sepia": {
+          "type": "string"
+        },
+        "invert": {
+          "type": "string"
+        },
+        "opacity": {
+          "type": "string"
+        }
+      },
+      "additionalProperties": false
+    },
+    "ImageElementClip": {
+      "type": "object",
+      "properties": {
+        "range": {
+          "$ref": "#/definitions/ImageClipDataRange"
+        },
+        "shape": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "range",
+        "shape"
+      ],
+      "additionalProperties": false,
+      "description": "图片裁剪\n\nrange: 裁剪范围，例如：[[10, 10], [90, 90]] 表示裁取原图从左上角 10%, 10% 到 90%, 90% 的范围\n\nshape: 裁剪形状，见 configs/image-clip.ts CLIPPATHS"
+    },
+    "ImageClipDataRange": {
+      "type": "array",
+      "items": {
+        "type": "array",
+        "items": {
+          "type": "number"
+        },
+        "minItems": 2,
+        "maxItems": 2
+      },
+      "minItems": 2,
+      "maxItems": 2
+    },
+    "ImageType": {
+      "type": "string",
+      "enum": [
+        "pageFigure",
+        "itemFigure",
+        "background"
+      ]
+    },
+    "PPTShapeElement": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "left": {
+          "type": "number"
+        },
+        "top": {
+          "type": "number"
+        },
+        "lock": {
+          "type": "boolean"
+        },
+        "groupId": {
+          "type": "string"
+        },
+        "width": {
+          "type": "number"
+        },
+        "height": {
+          "type": "number"
+        },
+        "rotate": {
+          "type": "number"
+        },
+        "link": {
+          "$ref": "#/definitions/PPTElementLink"
+        },
+        "name": {
+          "type": "string"
+        },
+        "type": {
+          "type": "string",
+          "const": "shape"
+        },
+        "viewBox": {
+          "type": "array",
+          "items": {
+            "type": "number"
+          },
+          "minItems": 2,
+          "maxItems": 2
+        },
+        "path": {
+          "type": "string"
+        },
+        "fixedRatio": {
+          "type": "boolean",
+          "default": false
+        },
+        "fill": {
+          "type": "string",
+          "default": "#5b9bd5"
+        },
+        "gradient": {
+          "$ref": "#/definitions/Gradient"
+        },
+        "pattern": {
+          "type": "string"
+        },
+        "outline": {
+          "$ref": "#/definitions/PPTElementOutline"
+        },
+        "opacity": {
+          "type": "number"
+        },
+        "flipH": {
+          "type": "boolean"
+        },
+        "flipV": {
+          "type": "boolean"
+        },
+        "shadow": {
+          "$ref": "#/definitions/PPTElementShadow"
+        },
+        "special": {
+          "type": "boolean"
+        },
+        "text": {
+          "$ref": "#/definitions/ShapeText"
+        },
+        "pathFormula": {
+          "$ref": "#/definitions/ShapePathFormulasKeys"
+        },
+        "keypoints": {
+          "type": "array",
+          "items": {
+            "type": "number"
+          }
+        }
+      },
+      "required": [
+        "fill",
+        "fixedRatio",
+        "height",
+        "id",
+        "left",
+        "path",
+        "rotate",
+        "top",
+        "type",
+        "viewBox",
+        "width"
+      ],
+      "additionalProperties": false,
+      "description": "形状元素\n\ntype: 元素类型（shape）\n\nviewBox: SVG的viewBox属性，例如 [1000, 1000] 表示 '0 0 1000 1000'\n\npath: 形状路径，SVG path 的 d 属性\n\nfixedRatio: 固定形状宽高比例\n\nfill: 填充，不存在渐变时生效\n\ngradient?: 渐变，该属性存在时将优先作为填充\n\npattern?: 图案，该属性存在时将优先作为填充\n\noutline?: 边框\n\nopacity?: 不透明度\n\nflipH?: 水平翻转\n\nflipV?: 垂直翻转\n\nshadow?: 阴影\n\nspecial?: 特殊形状（标记一些难以解析的形状，例如路径使用了 L Q C A 以外的类型，该类形状在导出后将变为图片的形式）\n\ntext?: 形状内文本\n\npathFormula?: 形状路径计算公式 一般情况下，形状的大小变化时仅由宽高基于 viewBox 的缩放比例来调整形状，而 viewBox 本身和 path 不会变化， 但也有一些形状希望能更精确的控制一些关键点的位置，此时就需要提供路径计算公式，通过在缩放时更新 viewBox 并重新计算 path 来重新绘制形状\n\nkeypoints?: 关键点位置百分比"
+    },
+    "Gradient": {
+      "type": "object",
+      "properties": {
+        "type": {
+          "$ref": "#/definitions/GradientType"
+        },
+        "colors": {
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/GradientColor"
+          }
+        },
+        "rotate": {
+          "type": "number"
+        }
+      },
+      "required": [
+        "type",
+        "colors",
+        "rotate"
+      ],
+      "additionalProperties": false
+    },
+    "GradientType": {
+      "type": "string",
+      "enum": [
+        "linear",
+        "radial"
+      ],
+      "description": "渐变\n\ntype: 渐变类型（径向、线性）\n\ncolors: 渐变颜色列表（pos: 百分比位置；color: 颜色）\n\nrotate: 渐变角度（线性渐变）"
+    },
+    "GradientColor": {
+      "type": "object",
+      "properties": {
+        "pos": {
+          "type": "number"
+        },
+        "color": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "pos",
+        "color"
+      ],
+      "additionalProperties": false
+    },
+    "ShapeText": {
+      "type": "object",
+      "properties": {
+        "content": {
+          "type": "string",
+          "default": ""
+        },
+        "defaultFontName": {
+          "type": "string",
+          "default": "Microsoft YaHei"
+        },
+        "defaultColor": {
+          "type": "string",
+          "default": "#333333"
+        },
+        "align": {
+          "$ref": "#/definitions/ShapeTextAlign",
+          "default": "middle"
+        },
+        "lineHeight": {
+          "type": "number"
+        },
+        "wordSpace": {
+          "type": "number"
+        },
+        "paragraphSpace": {
+          "type": "number"
+        },
+        "type": {
+          "$ref": "#/definitions/TextType"
+        }
+      },
+      "required": [
+        "content",
+        "defaultFontName",
+        "defaultColor",
+        "align"
+      ],
+      "additionalProperties": false,
+      "description": "形状内文本\n\ncontent: 文本内容（HTML字符串）\n\ndefaultFontName: 默认字体（会被文本内容中的HTML内联样式覆盖）\n\ndefaultColor: 默认颜色（会被文本内容中的HTML内联样式覆盖）\n\nalign: 文本对齐方向（垂直方向）\n\nlineHeight?: 行高（倍），默认1.5\n\nwordSpace?: 字间距，默认0\n\nparagraphSpace?: 段间距，默认 5px\n\ntype: 文本类型"
+    },
+    "ShapeTextAlign": {
+      "type": "string",
+      "enum": [
+        "top",
+        "middle",
+        "bottom"
+      ]
+    },
+    "ShapePathFormulasKeys": {
+      "type": "string",
+      "enum": [
+        "roundRect",
+        "roundRectDiagonal",
+        "roundRectSingle",
+        "roundRectSameSide",
+        "cutRectDiagonal",
+        "cutRectSingle",
+        "cutRectSameSide",
+        "cutRoundRect",
+        "message",
+        "roundMessage",
+        "L",
+        "ringRect",
+        "plus",
+        "triangle",
+        "parallelogramLeft",
+        "parallelogramRight",
+        "trapezoid",
+        "bullet",
+        "indicator",
+        "donut",
+        "diagStripe"
+      ],
+      "description": "Regular (not `const`) enum on purpose: consumers compile with `isolatedModules`, under which importing an ambient `const enum` across the package boundary is an error (TS2748). A regular enum emits a runtime object that bundles cleanly and is usable as both a value and a type."
+    },
+    "PPTLineElement": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "left": {
+          "type": "number"
+        },
+        "top": {
+          "type": "number"
+        },
+        "lock": {
+          "type": "boolean"
+        },
+        "groupId": {
+          "type": "string"
+        },
+        "width": {
+          "type": "number"
+        },
+        "link": {
+          "$ref": "#/definitions/PPTElementLink"
+        },
+        "name": {
+          "type": "string"
+        },
+        "type": {
+          "type": "string",
+          "const": "line"
+        },
+        "start": {
+          "type": "array",
+          "items": {
+            "type": "number"
+          },
+          "minItems": 2,
+          "maxItems": 2
+        },
+        "end": {
+          "type": "array",
+          "items": {
+            "type": "number"
+          },
+          "minItems": 2,
+          "maxItems": 2
+        },
+        "style": {
+          "$ref": "#/definitions/LineStyleType",
+          "default": "solid"
+        },
+        "color": {
+          "type": "string",
+          "default": "#333333"
+        },
+        "points": {
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/LinePoint"
+          },
+          "minItems": 2,
+          "maxItems": 2,
+          "default": [
+            "",
+            ""
+          ]
+        },
+        "shadow": {
+          "$ref": "#/definitions/PPTElementShadow"
+        },
+        "broken": {
+          "type": "array",
+          "items": {
+            "type": "number"
+          },
+          "minItems": 2,
+          "maxItems": 2
+        },
+        "broken2": {
+          "type": "array",
+          "items": {
+            "type": "number"
+          },
+          "minItems": 2,
+          "maxItems": 2
+        },
+        "curve": {
+          "type": "array",
+          "items": {
+            "type": "number"
+          },
+          "minItems": 2,
+          "maxItems": 2
+        },
+        "cubic": {
+          "type": "array",
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "number"
+            },
+            "minItems": 2,
+            "maxItems": 2
+          },
+          "minItems": 2,
+          "maxItems": 2
+        }
+      },
+      "required": [
+        "color",
+        "end",
+        "id",
+        "left",
+        "points",
+        "start",
+        "style",
+        "top",
+        "type",
+        "width"
+      ],
+      "additionalProperties": false,
+      "description": "线条元素\n\ntype: 元素类型（line）\n\nstart: 起点位置（[x, y]）\n\nend: 终点位置（[x, y]）\n\nstyle: 线条样式（实线、虚线、点线）\n\ncolor: 线条颜色\n\npoints: 端点样式（[起点样式, 终点样式]，可选：无、箭头、圆点）\n\nshadow?: 阴影\n\nbroken?: 折线控制点位置（[x, y]）\n\nbroken2?: 双折线控制点位置（[x, y]）\n\ncurve?: 二次曲线控制点位置（[x, y]）\n\ncubic?: 三次曲线控制点位置（[[x1, y1], [x2, y2]]）"
+    },
+    "LinePoint": {
+      "type": "string",
+      "enum": [
+        "",
+        "arrow",
+        "dot"
+      ]
+    },
+    "PPTChartElement": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "left": {
+          "type": "number"
+        },
+        "top": {
+          "type": "number"
+        },
+        "lock": {
+          "type": "boolean"
+        },
+        "groupId": {
+          "type": "string"
+        },
+        "width": {
+          "type": "number"
+        },
+        "height": {
+          "type": "number"
+        },
+        "rotate": {
+          "type": "number"
+        },
+        "link": {
+          "$ref": "#/definitions/PPTElementLink"
+        },
+        "name": {
+          "type": "string"
+        },
+        "type": {
+          "type": "string",
+          "const": "chart"
+        },
+        "fill": {
+          "type": "string"
+        },
+        "chartType": {
+          "$ref": "#/definitions/ChartType"
+        },
+        "data": {
+          "$ref": "#/definitions/ChartData"
+        },
+        "options": {
+          "$ref": "#/definitions/ChartOptions"
+        },
+        "outline": {
+          "$ref": "#/definitions/PPTElementOutline"
+        },
+        "themeColors": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "textColor": {
+          "type": "string"
+        },
+        "lineColor": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "chartType",
+        "data",
+        "height",
+        "id",
+        "left",
+        "rotate",
+        "themeColors",
+        "top",
+        "type",
+        "width"
+      ],
+      "additionalProperties": false,
+      "description": "图表元素\n\ntype: 元素类型（chart）\n\nfill?: 填充色\n\nchartType: 图表基础类型（bar/line/pie），所有图表类型都是由这三种基本类型衍生而来\n\ndata: 图表数据\n\noptions: 扩展选项\n\noutline?: 边框\n\nthemeColors: 主题色\n\ntextColor?: 坐标和文字颜色\n\nlineColor?: 网格颜色"
+    },
+    "ChartType": {
+      "type": "string",
+      "enum": [
+        "bar",
+        "column",
+        "line",
+        "pie",
+        "ring",
+        "area",
+        "radar",
+        "scatter"
+      ]
+    },
+    "ChartData": {
+      "type": "object",
+      "properties": {
+        "labels": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "legends": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "series": {
+          "type": "array",
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "number"
+            }
+          }
+        }
+      },
+      "required": [
+        "labels",
+        "legends",
+        "series"
+      ],
+      "additionalProperties": false
+    },
+    "ChartOptions": {
+      "type": "object",
+      "properties": {
+        "lineSmooth": {
+          "type": "boolean"
+        },
+        "stack": {
+          "type": "boolean"
+        }
+      },
+      "additionalProperties": false
+    },
+    "PPTTableElement": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "left": {
+          "type": "number"
+        },
+        "top": {
+          "type": "number"
+        },
+        "lock": {
+          "type": "boolean"
+        },
+        "groupId": {
+          "type": "string"
+        },
+        "width": {
+          "type": "number"
+        },
+        "height": {
+          "type": "number"
+        },
+        "rotate": {
+          "type": "number"
+        },
+        "link": {
+          "$ref": "#/definitions/PPTElementLink"
+        },
+        "name": {
+          "type": "string"
+        },
+        "type": {
+          "type": "string",
+          "const": "table"
+        },
+        "outline": {
+          "$ref": "#/definitions/PPTElementOutline"
+        },
+        "theme": {
+          "$ref": "#/definitions/TableTheme"
+        },
+        "colWidths": {
+          "type": "array",
+          "items": {
+            "type": "number"
+          }
+        },
+        "cellMinHeight": {
+          "type": "number"
+        },
+        "rowHeights": {
+          "type": "array",
+          "items": {
+            "type": "number"
+          }
+        },
+        "data": {
+          "type": "array",
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/definitions/TableCell"
+            }
+          }
+        }
+      },
+      "required": [
+        "cellMinHeight",
+        "colWidths",
+        "data",
+        "height",
+        "id",
+        "left",
+        "outline",
+        "rotate",
+        "top",
+        "type",
+        "width"
+      ],
+      "additionalProperties": false,
+      "description": "表格元素\n\ntype: 元素类型（table）\n\noutline: 边框\n\ntheme?: 主题\n\ncolWidths: 列宽数组，如[0.3, 0.5, 0.2]表示三列宽度分别占总宽度的30%, 50%, 20%\n\ncellMinHeight: 单元格最小高度\n\ndata: 表格数据"
+    },
+    "TableTheme": {
+      "type": "object",
+      "properties": {
+        "color": {
+          "type": "string"
+        },
+        "rowHeader": {
+          "type": "boolean"
+        },
+        "rowFooter": {
+          "type": "boolean"
+        },
+        "colHeader": {
+          "type": "boolean"
+        },
+        "colFooter": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "color",
+        "rowHeader",
+        "rowFooter",
+        "colHeader",
+        "colFooter"
+      ],
+      "additionalProperties": false,
+      "description": "表格主题\n\ncolor: 主题色\n\nrowHeader: 标题行\n\nrowFooter: 汇总行\n\ncolHeader: 第一列\n\ncolFooter: 最后一列"
+    },
+    "TableCell": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "colspan": {
+          "type": "number"
+        },
+        "rowspan": {
+          "type": "number"
+        },
+        "text": {
+          "type": "string"
+        },
+        "style": {
+          "$ref": "#/definitions/TableCellStyle"
+        },
+        "padding": {
+          "type": "string"
+        },
+        "vAlign": {
+          "type": "string",
+          "enum": [
+            "top",
+            "middle",
+            "bottom"
+          ]
+        },
+        "borders": {
+          "type": "object",
+          "properties": {
+            "top": {
+              "$ref": "#/definitions/TableCellBorder"
+            },
+            "bottom": {
+              "$ref": "#/definitions/TableCellBorder"
+            },
+            "left": {
+              "$ref": "#/definitions/TableCellBorder"
+            },
+            "right": {
+              "$ref": "#/definitions/TableCellBorder"
+            }
+          },
+          "additionalProperties": false
+        }
+      },
+      "required": [
+        "id",
+        "colspan",
+        "rowspan",
+        "text"
+      ],
+      "additionalProperties": false,
+      "description": "表格单元格\n\nid: 单元格ID\n\ncolspan: 合并列数\n\nrowspan: 合并行数\n\ntext: 文字内容\n\nstyle?: 单元格样式"
+    },
+    "TableCellStyle": {
+      "type": "object",
+      "properties": {
+        "bold": {
+          "type": "boolean"
+        },
+        "em": {
+          "type": "boolean"
+        },
+        "underline": {
+          "type": "boolean"
+        },
+        "strikethrough": {
+          "type": "boolean"
+        },
+        "color": {
+          "type": "string"
+        },
+        "backcolor": {
+          "type": "string"
+        },
+        "fontsize": {
+          "type": "string"
+        },
+        "fontname": {
+          "type": "string"
+        },
+        "align": {
+          "$ref": "#/definitions/TextAlign"
+        }
+      },
+      "additionalProperties": false,
+      "description": "表格单元格样式\n\nbold?: 加粗\n\nem?: 斜体\n\nunderline?: 下划线\n\nstrikethrough?: 删除线\n\ncolor?: 字体颜色\n\nbackcolor?: 填充色\n\nfontsize?: 字体大小\n\nfontname?: 字体\n\nalign?: 对齐方式"
+    },
+    "TextAlign": {
+      "type": "string",
+      "enum": [
+        "left",
+        "center",
+        "right",
+        "justify"
+      ]
+    },
+    "TableCellBorder": {
+      "type": "object",
+      "properties": {
+        "width": {
+          "type": "number"
+        },
+        "style": {
+          "type": "string",
+          "enum": [
+            "solid",
+            "dashed",
+            "dotted"
+          ]
+        },
+        "color": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "width",
+        "style",
+        "color"
+      ],
+      "additionalProperties": false
+    },
+    "PPTLatexElement": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "left": {
+          "type": "number"
+        },
+        "top": {
+          "type": "number"
+        },
+        "lock": {
+          "type": "boolean"
+        },
+        "groupId": {
+          "type": "string"
+        },
+        "width": {
+          "type": "number"
+        },
+        "height": {
+          "type": "number"
+        },
+        "rotate": {
+          "type": "number"
+        },
+        "link": {
+          "$ref": "#/definitions/PPTElementLink"
+        },
+        "name": {
+          "type": "string"
+        },
+        "type": {
+          "type": "string",
+          "const": "latex"
+        },
+        "latex": {
+          "type": "string"
+        },
+        "html": {
+          "type": "string"
+        },
+        "path": {
+          "type": "string"
+        },
+        "color": {
+          "type": "string"
+        },
+        "strokeWidth": {
+          "type": "number"
+        },
+        "viewBox": {
+          "type": "array",
+          "items": {
+            "type": "number"
+          },
+          "minItems": 2,
+          "maxItems": 2
+        },
+        "fixedRatio": {
+          "type": "boolean"
+        },
+        "align": {
+          "type": "string",
+          "enum": [
+            "left",
+            "center",
+            "right"
+          ]
+        }
+      },
+      "required": [
+        "height",
+        "id",
+        "latex",
+        "left",
+        "rotate",
+        "top",
+        "type",
+        "width"
+      ],
+      "additionalProperties": false,
+      "description": "LaTeX元素（公式）\n\ntype: 元素类型（latex）\n\nlatex: latex代码\n\nhtml: KaTeX渲染的HTML字符串（新版公式使用）\n\npath: svg path（旧版SVG渲染，向后兼容，可选）\n\ncolor: 颜色（旧版SVG渲染，向后兼容，可选）\n\nstrokeWidth: 路径宽度（旧版SVG渲染，向后兼容，可选）\n\nviewBox: SVG的viewBox属性（旧版SVG渲染，向后兼容，可选）\n\nfixedRatio: 固定形状宽高比例（可选）\n\nalign: 公式水平对齐方式（left/center/right，默认center）"
+    },
+    "PPTVideoElement": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "left": {
+          "type": "number"
+        },
+        "top": {
+          "type": "number"
+        },
+        "lock": {
+          "type": "boolean"
+        },
+        "groupId": {
+          "type": "string"
+        },
+        "width": {
+          "type": "number"
+        },
+        "height": {
+          "type": "number"
+        },
+        "rotate": {
+          "type": "number"
+        },
+        "link": {
+          "$ref": "#/definitions/PPTElementLink"
+        },
+        "name": {
+          "type": "string"
+        },
+        "type": {
+          "type": "string",
+          "const": "video"
+        },
+        "src": {
+          "$ref": "#/definitions/AssetRef",
+          "description": "An asset reference. Legacy documents and render/import paths also store placeholder ids or concrete URLs here; such values are foreign to the asset pool and are addressed by later delivery-plan steps. Merging `src` and `mediaRef` is deliberately out of scope for this type-unification step."
+        },
+        "mediaRef": {
+          "$ref": "#/definitions/AssetRef",
+          "description": "An asset reference for generated video. Legacy documents and generation paths also store generated-video placeholder ids here; such values are foreign to the asset pool and are addressed by later delivery-plan steps. Merging `src` and `mediaRef` is deliberately out of scope for this type-unification step."
+        },
+        "autoplay": {
+          "type": "boolean"
+        },
+        "poster": {
+          "type": "string"
+        },
+        "ext": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "autoplay",
+        "height",
+        "id",
+        "left",
+        "rotate",
+        "top",
+        "type",
+        "width"
+      ],
+      "additionalProperties": false,
+      "description": "视频元素\n\ntype: 元素类型（video）\n\nsrc: 视频地址\n\nautoplay: 自动播放\n\nposter: 预览封面\n\next: 视频后缀，当资源链接缺少后缀时用该字段确认资源类型"
+    },
+    "PPTAudioElement": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "left": {
+          "type": "number"
+        },
+        "top": {
+          "type": "number"
+        },
+        "lock": {
+          "type": "boolean"
+        },
+        "groupId": {
+          "type": "string"
+        },
+        "width": {
+          "type": "number"
+        },
+        "height": {
+          "type": "number"
+        },
+        "rotate": {
+          "type": "number"
+        },
+        "link": {
+          "$ref": "#/definitions/PPTElementLink"
+        },
+        "name": {
+          "type": "string"
+        },
+        "type": {
+          "type": "string",
+          "const": "audio"
+        },
+        "fixedRatio": {
+          "type": "boolean"
+        },
+        "color": {
+          "type": "string"
+        },
+        "loop": {
+          "type": "boolean"
+        },
+        "autoplay": {
+          "type": "boolean"
+        },
+        "src": {
+          "type": "string"
+        },
+        "ext": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "autoplay",
+        "color",
+        "fixedRatio",
+        "height",
+        "id",
+        "left",
+        "loop",
+        "rotate",
+        "src",
+        "top",
+        "type",
+        "width"
+      ],
+      "additionalProperties": false,
+      "description": "音频元素\n\ntype: 元素类型（audio）\n\nfixedRatio: 固定图标宽高比例\n\ncolor: 图标颜色\n\nloop: 循环播放\n\nautoplay: 自动播放\n\nsrc: 音频地址\n\next: 音频后缀，当资源链接缺少后缀时用该字段确认资源类型"
+    },
+    "PPTCodeElement": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "left": {
+          "type": "number"
+        },
+        "top": {
+          "type": "number"
+        },
+        "lock": {
+          "type": "boolean"
+        },
+        "groupId": {
+          "type": "string"
+        },
+        "width": {
+          "type": "number"
+        },
+        "height": {
+          "type": "number"
+        },
+        "rotate": {
+          "type": "number"
+        },
+        "link": {
+          "$ref": "#/definitions/PPTElementLink"
+        },
+        "name": {
+          "type": "string"
+        },
+        "type": {
+          "type": "string",
+          "const": "code"
+        },
+        "language": {
+          "type": "string"
+        },
+        "lines": {
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/CodeLine"
+          }
+        },
+        "fileName": {
+          "type": "string"
+        },
+        "showLineNumbers": {
+          "type": "boolean"
+        },
+        "fontSize": {
+          "type": "number"
+        }
+      },
+      "required": [
+        "height",
+        "id",
+        "language",
+        "left",
+        "lines",
+        "rotate",
+        "top",
+        "type",
+        "width"
+      ],
+      "additionalProperties": false,
+      "description": "Code element\n\ntype: element type (code)\n\nlanguage: programming language identifier (e.g. 'python', 'javascript', 'typescript')\n\nlines: code content stored as lines, each with a stable ID\n\nfileName?: optional file name title (e.g. \"main.py\")\n\nshowLineNumbers?: whether to show line numbers, default true\n\nfontSize?: font size in pixels, default 14"
+    },
+    "CodeLine": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "content": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "content"
+      ],
+      "additionalProperties": false,
+      "description": "Code line\n\nid: stable line ID (e.g. \"L1\", \"L2\"), auto-generated by the system\n\ncontent: line content (no trailing newline)"
+    },
+    "SlideBackground": {
+      "type": "object",
+      "properties": {
+        "type": {
+          "$ref": "#/definitions/SlideBackgroundType"
+        },
+        "color": {
+          "type": "string"
+        },
+        "image": {
+          "$ref": "#/definitions/SlideBackgroundImage"
+        },
+        "gradient": {
+          "$ref": "#/definitions/Gradient"
+        }
+      },
+      "required": [
+        "type"
+      ],
+      "additionalProperties": false,
+      "description": "幻灯片背景\n\ntype: 背景类型（纯色、图片、渐变）\n\ncolor?: 背景颜色（纯色）\n\nimage?: 图片背景\n\ngradientType?: 渐变背景"
+    },
+    "SlideBackgroundType": {
+      "type": "string",
+      "enum": [
+        "solid",
+        "image",
+        "gradient"
+      ]
+    },
+    "SlideBackgroundImage": {
+      "type": "object",
+      "properties": {
+        "src": {
+          "type": "string"
+        },
+        "size": {
+          "$ref": "#/definitions/SlideBackgroundImageSize"
+        }
+      },
+      "required": [
+        "src",
+        "size"
+      ],
+      "additionalProperties": false
+    },
+    "SlideBackgroundImageSize": {
+      "type": "string",
+      "enum": [
+        "cover",
+        "contain",
+        "repeat"
+      ]
+    },
+    "PPTAnimation": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "elId": {
+          "type": "string"
+        },
+        "effect": {
+          "type": "string"
+        },
+        "type": {
+          "$ref": "#/definitions/AnimationType"
+        },
+        "duration": {
+          "type": "number"
+        },
+        "trigger": {
+          "$ref": "#/definitions/AnimationTrigger"
+        }
+      },
+      "required": [
+        "id",
+        "elId",
+        "effect",
+        "type",
+        "duration",
+        "trigger"
+      ],
+      "additionalProperties": false,
+      "description": "元素动画\n\nid: 动画id\n\nelId: 元素ID\n\neffect: 动画效果\n\ntype: 动画类型（入场、退场、强调）\n\nduration: 动画持续时间\n\ntrigger: 动画触发方式(click - 单击时、meantime - 与上一动画同时、auto - 上一动画之后)"
+    },
+    "AnimationType": {
+      "type": "string",
+      "enum": [
+        "in",
+        "out",
+        "attention"
+      ]
+    },
+    "AnimationTrigger": {
+      "type": "string",
+      "enum": [
+        "click",
+        "meantime",
+        "auto"
+      ]
+    },
+    "TurningMode": {
+      "type": "string",
+      "enum": [
+        "no",
+        "fade",
+        "slideX",
+        "slideY",
+        "random",
+        "slideX3D",
+        "slideY3D",
+        "rotate",
+        "scaleY",
+        "scaleX",
+        "scale",
+        "scaleReverse"
+      ]
+    },
+    "SectionTag": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "title": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "id"
+      ],
+      "additionalProperties": false
+    },
+    "SlideType": {
+      "type": "string",
+      "enum": [
+        "cover",
+        "contents",
+        "transition",
+        "content",
+        "end"
+      ]
+    },
+    "Action": {
+      "anyOf": [
+        {
+          "$ref": "#/definitions/SpotlightAction"
+        },
+        {
+          "$ref": "#/definitions/LaserAction"
+        },
+        {
+          "$ref": "#/definitions/PlayVideoAction"
+        },
+        {
+          "$ref": "#/definitions/SpeechAction"
+        },
+        {
+          "$ref": "#/definitions/WbOpenAction"
+        },
+        {
+          "$ref": "#/definitions/WbDrawTextAction"
+        },
+        {
+          "$ref": "#/definitions/WbDrawShapeAction"
+        },
+        {
+          "$ref": "#/definitions/WbDrawChartAction"
+        },
+        {
+          "$ref": "#/definitions/WbDrawLatexAction"
+        },
+        {
+          "$ref": "#/definitions/WbDrawTableAction"
+        },
+        {
+          "$ref": "#/definitions/WbDrawLineAction"
+        },
+        {
+          "$ref": "#/definitions/WbClearAction"
+        },
+        {
+          "$ref": "#/definitions/WbDeleteAction"
+        },
+        {
+          "$ref": "#/definitions/WbCloseAction"
+        },
+        {
+          "$ref": "#/definitions/WbDrawCodeAction"
+        },
+        {
+          "$ref": "#/definitions/WbEditCodeAction"
+        },
+        {
+          "$ref": "#/definitions/DiscussionAction"
+        },
+        {
+          "$ref": "#/definitions/WidgetHighlightAction"
+        },
+        {
+          "$ref": "#/definitions/WidgetSetStateAction"
+        },
+        {
+          "$ref": "#/definitions/WidgetAnnotationAction"
+        },
+        {
+          "$ref": "#/definitions/WidgetRevealAction"
+        }
+      ]
+    },
+    "SpotlightAction": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "title": {
+          "type": "string"
+        },
+        "description": {
+          "type": "string"
+        },
+        "type": {
+          "type": "string",
+          "const": "spotlight"
+        },
+        "elementId": {
+          "type": "string"
+        },
+        "dimOpacity": {
+          "type": "number"
+        }
+      },
+      "required": [
+        "elementId",
+        "id",
+        "type"
+      ],
+      "additionalProperties": false,
+      "description": "Spotlight — focus on a single element, dim everything else"
+    },
+    "LaserAction": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "title": {
+          "type": "string"
+        },
+        "description": {
+          "type": "string"
+        },
+        "type": {
+          "type": "string",
+          "const": "laser"
+        },
+        "elementId": {
+          "type": "string"
+        },
+        "color": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "elementId",
+        "id",
+        "type"
+      ],
+      "additionalProperties": false,
+      "description": "Laser — point at an element with a laser effect"
+    },
+    "PlayVideoAction": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "title": {
+          "type": "string"
+        },
+        "description": {
+          "type": "string"
+        },
+        "type": {
+          "type": "string",
+          "const": "play_video"
+        },
+        "elementId": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "elementId",
+        "id",
+        "type"
+      ],
+      "additionalProperties": false,
+      "description": "Play video — start playback of a video element on the slide"
+    },
+    "SpeechAction": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "title": {
+          "type": "string"
+        },
+        "description": {
+          "type": "string"
+        },
+        "type": {
+          "type": "string",
+          "const": "speech"
+        },
+        "text": {
+          "type": "string"
+        },
+        "audioId": {
+          "$ref": "#/definitions/AssetRef",
+          "description": "An asset reference for narration audio. Legacy documents and TTS paths also store TTS-derived ids here; such values are foreign to the asset pool and are addressed by later delivery-plan steps."
+        },
+        "audioInvalidated": {
+          "type": "boolean",
+          "description": "Prevent legacy derived-id fallback after an edit invalidates old narration."
+        },
+        "audioUrl": {
+          "type": "string",
+          "description": "Deprecated: A transitional server-provided playback URL. Use `audioId` instead. Removed together with the byte-ingestion step of #1007 part 2, which rewrites speech references to allocated asset ids; new writers should not add it."
+        },
+        "voice": {
+          "type": "string"
+        },
+        "speed": {
+          "type": "number"
+        }
+      },
+      "required": [
+        "id",
+        "text",
+        "type"
+      ],
+      "additionalProperties": false,
+      "description": "Speech — teacher narration (wait for TTS to finish)"
+    },
+    "WbOpenAction": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "title": {
+          "type": "string"
+        },
+        "description": {
+          "type": "string"
+        },
+        "type": {
+          "type": "string",
+          "const": "wb_open"
+        }
+      },
+      "required": [
+        "id",
+        "type"
+      ],
+      "additionalProperties": false,
+      "description": "Open whiteboard (wait for animation)"
+    },
+    "WbDrawTextAction": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "title": {
+          "type": "string"
+        },
+        "description": {
+          "type": "string"
+        },
+        "type": {
+          "type": "string",
+          "const": "wb_draw_text"
+        },
+        "elementId": {
+          "type": "string"
+        },
+        "content": {
+          "type": "string"
+        },
+        "x": {
+          "type": "number"
+        },
+        "y": {
+          "type": "number"
+        },
+        "width": {
+          "type": "number"
+        },
+        "height": {
+          "type": "number"
+        },
+        "fontSize": {
+          "type": "number"
+        },
+        "color": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "content",
+        "id",
+        "type",
+        "x",
+        "y"
+      ],
+      "additionalProperties": false,
+      "description": "Draw text on whiteboard (wait for render)"
+    },
+    "WbDrawShapeAction": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "title": {
+          "type": "string"
+        },
+        "description": {
+          "type": "string"
+        },
+        "type": {
+          "type": "string",
+          "const": "wb_draw_shape"
+        },
+        "elementId": {
+          "type": "string"
+        },
+        "shape": {
+          "type": "string",
+          "enum": [
+            "rectangle",
+            "circle",
+            "triangle"
+          ]
+        },
+        "x": {
+          "type": "number"
+        },
+        "y": {
+          "type": "number"
+        },
+        "width": {
+          "type": "number"
+        },
+        "height": {
+          "type": "number"
+        },
+        "fillColor": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "height",
+        "id",
+        "shape",
+        "type",
+        "width",
+        "x",
+        "y"
+      ],
+      "additionalProperties": false,
+      "description": "Draw shape on whiteboard (wait for render)"
+    },
+    "WbDrawChartAction": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "title": {
+          "type": "string"
+        },
+        "description": {
+          "type": "string"
+        },
+        "type": {
+          "type": "string",
+          "const": "wb_draw_chart"
+        },
+        "elementId": {
+          "type": "string"
+        },
+        "chartType": {
+          "type": "string",
+          "enum": [
+            "bar",
+            "column",
+            "line",
+            "pie",
+            "ring",
+            "area",
+            "radar",
+            "scatter"
+          ]
+        },
+        "x": {
+          "type": "number"
+        },
+        "y": {
+          "type": "number"
+        },
+        "width": {
+          "type": "number"
+        },
+        "height": {
+          "type": "number"
+        },
+        "data": {
+          "type": "object",
+          "properties": {
+            "labels": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "legends": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "series": {
+              "type": "array",
+              "items": {
+                "type": "array",
+                "items": {
+                  "type": "number"
+                }
+              }
+            }
+          },
+          "required": [
+            "labels",
+            "legends",
+            "series"
+          ],
+          "additionalProperties": false
+        },
+        "themeColors": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      },
+      "required": [
+        "chartType",
+        "data",
+        "height",
+        "id",
+        "type",
+        "width",
+        "x",
+        "y"
+      ],
+      "additionalProperties": false,
+      "description": "Draw chart on whiteboard (wait for render)"
+    },
+    "WbDrawLatexAction": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "title": {
+          "type": "string"
+        },
+        "description": {
+          "type": "string"
+        },
+        "type": {
+          "type": "string",
+          "const": "wb_draw_latex"
+        },
+        "elementId": {
+          "type": "string"
+        },
+        "latex": {
+          "type": "string"
+        },
+        "x": {
+          "type": "number"
+        },
+        "y": {
+          "type": "number"
+        },
+        "width": {
+          "type": "number"
+        },
+        "height": {
+          "type": "number"
+        },
+        "color": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "latex",
+        "type",
+        "x",
+        "y"
+      ],
+      "additionalProperties": false,
+      "description": "Draw LaTeX formula on whiteboard (wait for render)"
+    },
+    "WbDrawTableAction": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "title": {
+          "type": "string"
+        },
+        "description": {
+          "type": "string"
+        },
+        "type": {
+          "type": "string",
+          "const": "wb_draw_table"
+        },
+        "elementId": {
+          "type": "string"
+        },
+        "x": {
+          "type": "number"
+        },
+        "y": {
+          "type": "number"
+        },
+        "width": {
+          "type": "number"
+        },
+        "height": {
+          "type": "number"
+        },
+        "data": {
+          "type": "array",
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "outline": {
+          "type": "object",
+          "properties": {
+            "width": {
+              "type": "number"
+            },
+            "style": {
+              "type": "string"
+            },
+            "color": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "width",
+            "style",
+            "color"
+          ],
+          "additionalProperties": false
+        },
+        "theme": {
+          "type": "object",
+          "properties": {
+            "color": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "color"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "required": [
+        "data",
+        "height",
+        "id",
+        "type",
+        "width",
+        "x",
+        "y"
+      ],
+      "additionalProperties": false,
+      "description": "Draw table on whiteboard (wait for render)"
+    },
+    "WbDrawLineAction": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "title": {
+          "type": "string"
+        },
+        "description": {
+          "type": "string"
+        },
+        "type": {
+          "type": "string",
+          "const": "wb_draw_line"
+        },
+        "elementId": {
+          "type": "string"
+        },
+        "startX": {
+          "type": "number"
+        },
+        "startY": {
+          "type": "number"
+        },
+        "endX": {
+          "type": "number"
+        },
+        "endY": {
+          "type": "number"
+        },
+        "color": {
+          "type": "string"
+        },
+        "width": {
+          "type": "number"
+        },
+        "style": {
+          "type": "string",
+          "enum": [
+            "solid",
+            "dashed"
+          ]
+        },
+        "points": {
+          "anyOf": [
+            {
+              "type": "array",
+              "minItems": 2,
+              "items": [
+                {
+                  "type": "string",
+                  "const": ""
+                },
+                {
+                  "type": "string",
+                  "const": "arrow"
+                }
+              ],
+              "maxItems": 2
+            },
+            {
+              "type": "array",
+              "minItems": 2,
+              "items": [
+                {
+                  "type": "string",
+                  "const": "arrow"
+                },
+                {
+                  "type": "string",
+                  "const": ""
+                }
+              ],
+              "maxItems": 2
+            },
+            {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "const": "arrow"
+              },
+              "minItems": 2,
+              "maxItems": 2
+            },
+            {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "const": ""
+              },
+              "minItems": 2,
+              "maxItems": 2
+            }
+          ]
+        }
+      },
+      "required": [
+        "endX",
+        "endY",
+        "id",
+        "startX",
+        "startY",
+        "type"
+      ],
+      "additionalProperties": false,
+      "description": "Draw line/arrow on whiteboard (wait for render)"
+    },
+    "WbClearAction": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "title": {
+          "type": "string"
+        },
+        "description": {
+          "type": "string"
+        },
+        "type": {
+          "type": "string",
+          "const": "wb_clear"
+        }
+      },
+      "required": [
+        "id",
+        "type"
+      ],
+      "additionalProperties": false,
+      "description": "Clear all whiteboard elements"
+    },
+    "WbDeleteAction": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "title": {
+          "type": "string"
+        },
+        "description": {
+          "type": "string"
+        },
+        "type": {
+          "type": "string",
+          "const": "wb_delete"
+        },
+        "elementId": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "elementId",
+        "id",
+        "type"
+      ],
+      "additionalProperties": false,
+      "description": "Delete a specific whiteboard element by ID"
+    },
+    "WbCloseAction": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "title": {
+          "type": "string"
+        },
+        "description": {
+          "type": "string"
+        },
+        "type": {
+          "type": "string",
+          "const": "wb_close"
+        }
+      },
+      "required": [
+        "id",
+        "type"
+      ],
+      "additionalProperties": false,
+      "description": "Close whiteboard (wait for animation)"
+    },
+    "WbDrawCodeAction": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "title": {
+          "type": "string"
+        },
+        "description": {
+          "type": "string"
+        },
+        "type": {
+          "type": "string",
+          "const": "wb_draw_code"
+        },
+        "elementId": {
+          "type": "string"
+        },
+        "language": {
+          "type": "string"
+        },
+        "code": {
+          "type": "string"
+        },
+        "x": {
+          "type": "number"
+        },
+        "y": {
+          "type": "number"
+        },
+        "width": {
+          "type": "number"
+        },
+        "height": {
+          "type": "number"
+        },
+        "fileName": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "code",
+        "id",
+        "language",
+        "type",
+        "x",
+        "y"
+      ],
+      "additionalProperties": false,
+      "description": "Draw code block on whiteboard (wait for typing animation)"
+    },
+    "WbEditCodeAction": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "title": {
+          "type": "string"
+        },
+        "description": {
+          "type": "string"
+        },
+        "type": {
+          "type": "string",
+          "const": "wb_edit_code"
+        },
+        "elementId": {
+          "type": "string"
+        },
+        "operation": {
+          "type": "string",
+          "enum": [
+            "insert_after",
+            "insert_before",
+            "delete_lines",
+            "replace_lines"
+          ]
+        },
+        "lineId": {
+          "type": "string"
+        },
+        "lineIds": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "content": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "elementId",
+        "id",
+        "operation",
+        "type"
+      ],
+      "additionalProperties": false,
+      "description": "Edit code block on whiteboard (line-level operations)"
+    },
+    "DiscussionAction": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "title": {
+          "type": "string"
+        },
+        "description": {
+          "type": "string"
+        },
+        "type": {
+          "type": "string",
+          "const": "discussion"
+        },
+        "topic": {
+          "type": "string"
+        },
+        "prompt": {
+          "type": "string"
+        },
+        "agentId": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "topic",
+        "type"
+      ],
+      "additionalProperties": false,
+      "description": "Discussion — trigger a roundtable discussion"
+    },
+    "WidgetHighlightAction": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "title": {
+          "type": "string"
+        },
+        "description": {
+          "type": "string"
+        },
+        "type": {
+          "type": "string",
+          "const": "widget_highlight"
+        },
+        "target": {
+          "type": "string"
+        },
+        "content": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "target",
+        "type"
+      ],
+      "additionalProperties": false,
+      "description": "Widget Highlight — highlight an element in a widget iframe"
+    },
+    "WidgetSetStateAction": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "title": {
+          "type": "string"
+        },
+        "description": {
+          "type": "string"
+        },
+        "type": {
+          "type": "string",
+          "const": "widget_setState"
+        },
+        "state": {
+          "type": "object",
+          "additionalProperties": {}
+        },
+        "content": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "state",
+        "type"
+      ],
+      "additionalProperties": false,
+      "description": "Widget SetState — set widget state (e.g., simulation variables)"
+    },
+    "WidgetAnnotationAction": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "title": {
+          "type": "string"
+        },
+        "description": {
+          "type": "string"
+        },
+        "type": {
+          "type": "string",
+          "const": "widget_annotation"
+        },
+        "target": {
+          "type": "string"
+        },
+        "content": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "target",
+        "type"
+      ],
+      "additionalProperties": false,
+      "description": "Widget Annotation — add floating annotation to an element"
+    },
+    "WidgetRevealAction": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "title": {
+          "type": "string"
+        },
+        "description": {
+          "type": "string"
+        },
+        "type": {
+          "type": "string",
+          "const": "widget_reveal"
+        },
+        "target": {
+          "type": "string"
+        },
+        "content": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "target",
+        "type"
+      ],
+      "additionalProperties": false,
+      "description": "Widget Reveal — reveal hidden content in widget"
+    },
+    "MultiAgentConfig": {
+      "type": "object",
+      "properties": {
+        "enabled": {
+          "type": "boolean",
+          "description": "Enable multi-agent for this scene."
+        },
+        "agentIds": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "Which agents to include (from the registry)."
+        },
+        "directorPrompt": {
+          "type": "string",
+          "description": "Optional custom director instructions."
+        }
+      },
+      "required": [
+        "enabled",
+        "agentIds"
+      ],
+      "additionalProperties": false,
+      "description": "Multi-agent discussion configuration for a single scene."
+    },
+    "Scene<Action,QuizContent>": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "type": {
+          "type": "string",
+          "const": "quiz"
+        },
+        "content": {
+          "$ref": "#/definitions/QuizContent"
+        },
+        "id": {
+          "type": "string"
+        },
+        "stageId": {
+          "type": "string"
+        },
+        "title": {
+          "type": "string"
+        },
+        "order": {
+          "type": "number"
+        },
+        "actions": {
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/Action"
+          }
+        },
+        "whiteboards": {
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/Slide"
+          }
+        },
+        "multiAgent": {
+          "$ref": "#/definitions/MultiAgentConfig"
+        },
+        "createdAt": {
+          "type": "number"
+        },
+        "updatedAt": {
+          "type": "number"
+        }
+      },
+      "required": [
+        "content",
+        "id",
+        "order",
+        "stageId",
+        "title",
+        "type"
+      ],
+      "description": "Scene - Represents a single page/scene in the course.\n\nThe scene-level `type` discriminant is **bound to its `content`**: a slide-typed scene must carry `SlideContent`, a quiz-typed scene `QuizContent`, and so on. This is a real invariant — consumers branch on `scene.type` and then read `scene.content` as the matching shape — so the contract enforces it at the type level rather than leaving the two free to disagree.\n\nImplemented as a distributive conditional over `TContent`: the binding holds per member of the content union, so the default `Scene<Action, SlideContent | QuizContent>` is `({ type: 'slide'; content: SlideContent } | { type: 'quiz'; content: QuizContent }) & SceneCore`; consumers compose the exported interactive and PBL types into `TContent`, and every member ties its own `type` to its shape.\n\n```ts // app side — widen content; widen actions only if the app adds its own type AppScene = Scene<Action, AppSceneContent>; ```\n\nSkeleton-only consumers that reject actions entirely can still opt out with `Scene<never, …>`."
+    },
+    "QuizContent": {
+      "type": "object",
+      "properties": {
+        "type": {
+          "type": "string",
+          "const": "quiz"
+        },
+        "questions": {
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/QuizQuestion"
+          }
+        }
+      },
+      "required": [
+        "type",
+        "questions"
+      ],
+      "additionalProperties": false,
+      "description": "Quiz content - React component props/data."
+    },
+    "QuizQuestion": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "type": {
+          "type": "string",
+          "enum": [
+            "single",
+            "multiple",
+            "short_answer"
+          ]
+        },
+        "question": {
+          "type": "string"
+        },
+        "options": {
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/QuizOption"
+          }
+        },
+        "answer": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "analysis": {
+          "type": "string"
+        },
+        "commentPrompt": {
+          "type": "string"
+        },
+        "hasAnswer": {
+          "type": "boolean"
+        },
+        "points": {
+          "type": "number"
+        }
+      },
+      "required": [
+        "id",
+        "type",
+        "question"
+      ],
+      "additionalProperties": false
+    },
+    "QuizOption": {
+      "type": "object",
+      "properties": {
+        "label": {
+          "type": "string"
+        },
+        "value": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "label",
+        "value"
+      ],
+      "additionalProperties": false
+    },
+    "Scene<Action,InteractiveContent>": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "type": {
+          "type": "string",
+          "const": "interactive"
+        },
+        "content": {
+          "$ref": "#/definitions/InteractiveContent"
+        },
+        "id": {
+          "type": "string"
+        },
+        "stageId": {
+          "type": "string"
+        },
+        "title": {
+          "type": "string"
+        },
+        "order": {
+          "type": "number"
+        },
+        "actions": {
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/Action"
+          }
+        },
+        "whiteboards": {
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/Slide"
+          }
+        },
+        "multiAgent": {
+          "$ref": "#/definitions/MultiAgentConfig"
+        },
+        "createdAt": {
+          "type": "number"
+        },
+        "updatedAt": {
+          "type": "number"
+        }
+      },
+      "required": [
+        "content",
+        "id",
+        "order",
+        "stageId",
+        "title",
+        "type"
+      ],
+      "description": "Scene - Represents a single page/scene in the course.\n\nThe scene-level `type` discriminant is **bound to its `content`**: a slide-typed scene must carry `SlideContent`, a quiz-typed scene `QuizContent`, and so on. This is a real invariant — consumers branch on `scene.type` and then read `scene.content` as the matching shape — so the contract enforces it at the type level rather than leaving the two free to disagree.\n\nImplemented as a distributive conditional over `TContent`: the binding holds per member of the content union, so the default `Scene<Action, SlideContent | QuizContent>` is `({ type: 'slide'; content: SlideContent } | { type: 'quiz'; content: QuizContent }) & SceneCore`; consumers compose the exported interactive and PBL types into `TContent`, and every member ties its own `type` to its shape.\n\n```ts // app side — widen content; widen actions only if the app adds its own type AppScene = Scene<Action, AppSceneContent>; ```\n\nSkeleton-only consumers that reject actions entirely can still opt out with `Scene<never, …>`."
+    },
+    "InteractiveContent": {
+      "type": "object",
+      "properties": {
+        "type": {
+          "type": "string",
+          "const": "interactive"
+        },
+        "url": {
+          "type": "string"
+        },
+        "html": {
+          "type": "string"
+        },
+        "widgetType": {
+          "$ref": "#/definitions/WidgetType"
+        },
+        "widgetConfig": {
+          "$ref": "#/definitions/WidgetConfigBase"
+        }
+      },
+      "required": [
+        "type"
+      ],
+      "additionalProperties": false,
+      "description": "Interactive web content.\n\n`html` is a complete HTML document rendered via iframe `srcDoc`; `url` is a `src` fallback used only when `html` is absent. `url` is optional because producers historically wrote `url: ''` when no fallback existed. The validators require at least one of `html` or `url` to be present as a string, a disjunction intentionally not expressed by the generated schema."
+    },
+    "WidgetType": {
+      "type": "string",
+      "enum": [
+        "simulation",
+        "diagram",
+        "code",
+        "game",
+        "visualization3d",
+        "procedural-skill"
+      ],
+      "description": "Every widget kind produced by the interactive-content pipeline."
+    },
+    "WidgetConfigBase": {
+      "type": "object",
+      "properties": {
+        "type": {
+          "$ref": "#/definitions/WidgetType"
+        }
+      },
+      "required": [
+        "type"
+      ],
+      "additionalProperties": {},
+      "description": "Minimal contract shared by every widget configuration. The contract names only `type`; every other widget-config member belongs to the app domain."
+    },
+    "Scene<Action,PBLContent>": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "type": {
+          "type": "string",
+          "const": "pbl"
+        },
+        "content": {
+          "$ref": "#/definitions/PBLContent"
+        },
+        "id": {
+          "type": "string"
+        },
+        "stageId": {
+          "type": "string"
+        },
+        "title": {
+          "type": "string"
+        },
+        "order": {
+          "type": "number"
+        },
+        "actions": {
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/Action"
+          }
+        },
+        "whiteboards": {
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/Slide"
+          }
+        },
+        "multiAgent": {
+          "$ref": "#/definitions/MultiAgentConfig"
+        },
+        "createdAt": {
+          "type": "number"
+        },
+        "updatedAt": {
+          "type": "number"
+        }
+      },
+      "required": [
+        "content",
+        "id",
+        "order",
+        "stageId",
+        "title",
+        "type"
+      ],
+      "description": "Scene - Represents a single page/scene in the course.\n\nThe scene-level `type` discriminant is **bound to its `content`**: a slide-typed scene must carry `SlideContent`, a quiz-typed scene `QuizContent`, and so on. This is a real invariant — consumers branch on `scene.type` and then read `scene.content` as the matching shape — so the contract enforces it at the type level rather than leaving the two free to disagree.\n\nImplemented as a distributive conditional over `TContent`: the binding holds per member of the content union, so the default `Scene<Action, SlideContent | QuizContent>` is `({ type: 'slide'; content: SlideContent } | { type: 'quiz'; content: QuizContent }) & SceneCore`; consumers compose the exported interactive and PBL types into `TContent`, and every member ties its own `type` to its shape.\n\n```ts // app side — widen content; widen actions only if the app adds its own type AppScene = Scene<Action, AppSceneContent>; ```\n\nSkeleton-only consumers that reject actions entirely can still opt out with `Scene<never, …>`."
+    },
+    "PBLContent": {
+      "type": "object",
+      "properties": {
+        "type": {
+          "type": "string",
+          "const": "pbl"
+        },
+        "projectV2": {
+          "$ref": "#/definitions/PBLProject"
+        },
+        "projectConfig": {
+          "type": "object",
+          "additionalProperties": {},
+          "description": "Pre-v2 scenes carry the legacy payload; current code still writes a compatibility mirror alongside `projectV2`, and #1058 retires that write path, after which the field is read-only history. The contract records its existence and does not interpret it.",
+          "deprecated": true
+        }
+      },
+      "required": [
+        "type"
+      ],
+      "additionalProperties": false
+    },
+    "PBLProject": {
+      "type": "object",
+      "properties": {
+        "uiPhase": {
+          "$ref": "#/definitions/PBLUiPhase",
+          "description": "Seeded to the canonical `hero` value in stored documents."
+        },
+        "title": {
+          "type": "string"
+        },
+        "description": {
+          "type": "string"
+        },
+        "learningObjective": {
+          "type": "string"
+        },
+        "gains": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "tags": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "language": {
+          "type": "string"
+        },
+        "languageDirective": {
+          "type": "string"
+        },
+        "scenario": {
+          "$ref": "#/definitions/PBLScenarioConfig"
+        },
+        "schemaVersion": {
+          "type": "number"
+        },
+        "proficiency": {
+          "$ref": "#/definitions/PBLProficiency"
+        },
+        "status": {
+          "$ref": "#/definitions/PBLProjectStatus",
+          "description": "Seeded to the canonical `active` value in stored documents."
+        },
+        "roles": {
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/PBLRole"
+          }
+        },
+        "milestones": {
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/PBLMilestone"
+          }
+        },
+        "submissions": {
+          "type": "array",
+          "items": {},
+          "description": "Seeded to an empty array in stored documents; elements are app domain."
+        },
+        "evaluations": {
+          "type": "array",
+          "items": {},
+          "description": "Seeded to an empty array in stored documents; elements are app domain."
+        },
+        "threads": {
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/PBLThreadSeat"
+          },
+          "description": "Seeded to canonical thread seats with empty `messages` arrays."
+        },
+        "engagementEvents": {
+          "type": "array",
+          "items": {},
+          "description": "Seeded to an empty array in stored documents; elements are app domain."
+        },
+        "createdAt": {
+          "type": "string"
+        },
+        "updatedAt": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "uiPhase",
+        "title",
+        "description",
+        "tags",
+        "language",
+        "proficiency",
+        "status",
+        "roles",
+        "milestones",
+        "submissions",
+        "evaluations",
+        "threads",
+        "engagementEvents",
+        "createdAt",
+        "updatedAt"
+      ],
+      "description": "Design-time PBL definition plus the canonical planner-seeded initial skeleton. Documents written before the design-template strip may carry app runtime fields; the contract tolerates unknown members on the project tree for that reason and does not interpret them."
+    },
+    "PBLUiPhase": {
+      "type": "string",
+      "enum": [
+        "hero",
+        "generating",
+        "workspace",
+        "completed"
+      ]
+    },
+    "PBLScenarioConfig": {
+      "type": "object",
+      "properties": {
+        "setting": {
+          "type": "string"
+        },
+        "sceneVisual": {
+          "$ref": "#/definitions/PBLSceneVisual"
+        },
+        "goal": {
+          "type": "string"
+        },
+        "rules": {
+          "type": "string"
+        },
+        "learnerRole": {
+          "type": "string"
+        },
+        "characters": {
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/PBLScenarioCharacter"
+          }
+        }
+      },
+      "required": [
+        "setting",
+        "characters"
+      ],
+      "additionalProperties": false
+    },
+    "PBLSceneVisual": {
+      "type": "object",
+      "properties": {
+        "caption": {
+          "type": "string"
+        },
+        "bg1": {
+          "type": "string"
+        },
+        "bg2": {
+          "type": "string"
+        },
+        "accent": {
+          "type": "string"
+        },
+        "motifs": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      },
+      "additionalProperties": false
+    },
+    "PBLScenarioCharacter": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "persona": {
+          "type": "string"
+        },
+        "situation": {
+          "type": "string"
+        },
+        "boundaries": {
+          "type": "string"
+        },
+        "avatar": {
+          "type": "string"
+        },
+        "openingLine": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "name",
+        "persona"
+      ],
+      "additionalProperties": false
+    },
+    "PBLProficiency": {
+      "type": "string",
+      "enum": [
+        "",
+        "beginner",
+        "intermediate",
+        "advanced"
+      ]
+    },
+    "PBLProjectStatus": {
+      "type": "string",
+      "enum": [
+        "designing",
+        "review",
+        "active",
+        "completed",
+        "archived"
+      ],
+      "description": "Dependency-free persisted contract for project-based learning content."
+    },
+    "PBLRole": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "type": {
+          "$ref": "#/definitions/PBLRoleType"
+        },
+        "name": {
+          "type": "string"
+        },
+        "description": {
+          "type": "string"
+        },
+        "systemPrompt": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "type",
+        "name"
+      ],
+      "additionalProperties": false
+    },
+    "PBLRoleType": {
+      "type": "string",
+      "enum": [
+        "user",
+        "instructor",
+        "evaluator",
+        "mentor",
+        "collaborator",
+        "simulator",
+        "system"
+      ]
+    },
+    "PBLMilestone": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "title": {
+          "type": "string"
+        },
+        "description": {
+          "type": "string"
+        },
+        "status": {
+          "$ref": "#/definitions/PBLMilestoneStatus",
+          "description": "Seeded to `active` for the first milestone and `locked` for the rest."
+        },
+        "order": {
+          "type": "number"
+        },
+        "microtasks": {
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/PBLMicrotask"
+          }
+        },
+        "documents": {
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/PBLDocument"
+          }
+        },
+        "briefing": {
+          "type": "string"
+        },
+        "completionCriteria": {
+          "type": "string"
+        },
+        "debrief": {
+          "type": "string"
+        },
+        "synthesisCheck": {
+          "type": "object",
+          "properties": {
+            "coreConcept": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "coreConcept"
+          ],
+          "additionalProperties": false
+        },
+        "scenarioStage": {
+          "type": "string",
+          "enum": [
+            "prep",
+            "roleplay",
+            "wrapup"
+          ]
+        }
+      },
+      "required": [
+        "id",
+        "title",
+        "status",
+        "order",
+        "microtasks"
+      ],
+      "description": "Documents written before the design-template strip may carry app runtime fields; the contract tolerates unknown members on the project tree for that reason and does not interpret them."
+    },
+    "PBLMilestoneStatus": {
+      "type": "string",
+      "enum": [
+        "locked",
+        "active",
+        "completed"
+      ]
+    },
+    "PBLMicrotask": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "title": {
+          "type": "string"
+        },
+        "description": {
+          "type": "string"
+        },
+        "status": {
+          "$ref": "#/definitions/PBLMicrotaskStatus",
+          "description": "Seeded to the canonical `todo` value in stored documents."
+        },
+        "assignee": {
+          "$ref": "#/definitions/PBLAssignee",
+          "description": "Seeded to the canonical `user` value in stored documents."
+        },
+        "hints": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "order": {
+          "type": "number"
+        },
+        "completionCriteria": {
+          "type": "string"
+        },
+        "successWhen": {
+          "type": "string"
+        },
+        "characterObjective": {
+          "type": "string"
+        },
+        "skillFocus": {
+          "type": "string"
+        },
+        "narration": {
+          "type": "string"
+        },
+        "learnerBrief": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "title",
+        "status",
+        "assignee",
+        "hints",
+        "order"
+      ],
+      "description": "Documents written before the design-template strip may carry app runtime fields; the contract tolerates unknown members on the project tree for that reason and does not interpret them."
+    },
+    "PBLMicrotaskStatus": {
+      "type": "string",
+      "enum": [
+        "todo",
+        "in_progress",
+        "completed",
+        "skipped"
+      ]
+    },
+    "PBLAssignee": {
+      "type": "string",
+      "const": "user"
+    },
+    "PBLDocument": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "title": {
+          "type": "string"
+        },
+        "content": {
+          "type": "string"
+        },
+        "docType": {
+          "type": "string",
+          "enum": [
+            "markdown",
+            "reference",
+            "starter_file"
+          ]
+        }
+      },
+      "required": [
+        "id",
+        "title",
+        "content",
+        "docType"
+      ],
+      "additionalProperties": false
+    },
+    "PBLThreadSeat": {
+      "type": "object",
+      "properties": {
+        "agentId": {
+          "type": "string"
+        },
+        "messages": {
+          "type": "array",
+          "items": {}
+        }
+      },
+      "required": [
+        "agentId",
+        "messages"
+      ],
+      "description": "Persisted seat for an agent chat thread. `messages` is seeded empty in stored documents; message contents belong to the app domain and are not interpreted by this contract. Documents written before the design-template strip may carry app runtime fields; the contract tolerates unknown members on the project tree for that reason and does not interpret them."
+    }
+  }
+}

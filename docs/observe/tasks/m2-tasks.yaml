@@ -10,21 +10,59 @@ tasks:
   - id: M2-01
     title: Establish MCP stdio lifecycle and tool contract
     card: m2-01-stdio-contract.md
-    status: pending
+    status: done
     dependencies: []
     risk_level: L3
     result:
-      owner: null
+      owner: zcode
       attempts: 0
-      completed_at: null
+      completed_at: "2026-08-22T18:20:00+08:00"
       evidence:
-        - Awaiting M1-04 agent-owned authoring contract.
-      follow_up_candidates: []
+        - type: command
+          check: "cargo test -p oc-mcp mcp_wire --offline"
+          status: pass
+          summary: "22 tests: envelope classification, initialize/capabilities,
+            exact 4-tool list, schema snapshots (nested Stage/Scene from upstream
+            v0.3.2), nested JSON arguments routing, in-band isError vs
+            JSON-RPC errors, unknown method/tool, bad JSON, EOF and shutdown."
+        - type: command
+          check: "cargo test --workspace --offline"
+          status: pass
+          summary: "143 passed, 0 failed"
+        - type: command
+          check: "cargo clippy --workspace --offline --all-targets -- -D warnings"
+          status: pass
+        - type: command
+          check: "tools/check-all.sh"
+          status: pass
+          summary: "5/5 boundary checks"
+        - type: command
+          check: "cargo deny check"
+          status: pass
+          summary: "advisories/bans/licenses/sources ok (no new dependencies)"
+        - type: command
+          check: "opencourse --help"
+          status: pass
+          summary: "mcp subcommand discoverable, no provider env required"
+        - type: decision
+          check: "SDK vs hand-rolled wire"
+          status: pass
+          summary: "rmcp 3.1.4 exceeds MSRV 1.87; 2.2.0 would pull tokio/macros
+            whose schema generation cannot apply to oc-dsl types (dependency
+            whitelist). Implemented the standard MCP stdio subset directly
+            (newline-delimited JSON-RPC 2.0), zero new dependencies; schemas
+            embed the upstream OpenMAIC schema documents verbatim and a
+            contract test locks them against the DSL fixtures."
+      follow_up_candidates:
+        - "M2-02 must implement the stdio file host behind CourseToolHandler
+           and wire the real `opencourse mcp <file.cr>` entry (CLI stub today)."
+        - "Review whether an MCP client-version negotiation (echoing a client
+           protocolVersion we support) is wanted before M2-03 agent testing."
 
   - id: M2-02
     title: Bridge MCP calls to course commands and atomic files
     card: m2-02-course-tool-bridge.md
-    status: pending
+    status: ready
     dependencies: [M2-01]
     risk_level: L3
     result:

@@ -10,7 +10,8 @@ use thiserror::Error;
 const HELP: &str = "opencourse create --stage <stage.json> -o <file.cr> [--force]\n\
 opencourse get <file.cr> --outline|--stage|--scene <id> [--scene <id> ...]\n\
 opencourse apply <file.cr> --operations <operations.json>\n\
-opencourse validate <file.cr>";
+opencourse validate <file.cr>\n\
+opencourse mcp <file.cr>";
 
 #[derive(Debug, Error)]
 enum CliError {
@@ -52,6 +53,11 @@ fn run(args: Vec<String>) -> Result<String, CliError> {
         Some("get") => get(&args[1..]),
         Some("apply") => apply(&args[1..]),
         Some("validate") if args.len() == 2 => validate(&args[1]),
+        // Discoverable now; the stdio file host arrives with the M2-02
+        // course bridge, so no target is accepted yet.
+        Some("mcp") => Err(CliError::Usage(
+            "mcp <file.cr> (stdio server; the course bridge lands with M2-02)",
+        )),
         _ => Err(CliError::Usage("use --help for authoring commands")),
     }
 }
@@ -226,6 +232,15 @@ mod tests {
         assert_eq!(help, HELP);
         assert!(!help.contains("provider"));
         assert!(!help.contains("regen"));
+    }
+
+    #[test]
+    fn mcp_subcommand_is_discoverable_without_provider_setup() {
+        // The subcommand must be discoverable from --help alone and must
+        // never require provider environment variables.
+        assert!(HELP.contains("mcp <file.cr>"));
+        assert!(!HELP.to_lowercase().contains("key"));
+        assert!(matches!(run(vec!["mcp".into()]), Err(CliError::Usage(_))));
     }
 
     #[test]

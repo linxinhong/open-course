@@ -23,11 +23,11 @@ SOFTWARE.
 
 Portions derived from OpenMAIC (MIT), Copyright (c) 2026 THU-MAIC
 
-The JSON Schema files in `crates/oc-dsl/tests/fixtures/openmaic/*.schema.json`
-and the classroom fixture data in `crates/oc-dsl/tests/fixtures/openmaic/*.json`
-are derived from the OpenMAIC project (https://github.com/THU-MAIC/OpenMAIC),
-licensed under MIT.
+The JSON Schema files in `crates/oc-dsl/tests/fixtures/openmaic/*.schema.json`,
+their verbatim copies in `crates/oc-mcp/schemas/`, and the classroom fixture
+data in `crates/oc-dsl/tests/fixtures/openmaic/*.json` are derived from the
+OpenMAIC project (https://github.com/THU-MAIC/OpenMAIC), licensed under MIT.
 
 OpenMAIC source: https://github.com/THU-MAIC/OpenMAIC
-OpenMAIC version: v0.3.2 (commit b4834f5c)
+OpenMAIC version: v0.3.2 (tag commit 673af15; see docs/openmaic-compatibility.md)
 OpenMAIC DSL package: @openmaic/dsl@0.7.0 (MIT)
