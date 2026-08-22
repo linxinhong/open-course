@@ -61,6 +61,25 @@ opencourse validate quantum-basics.cr
 [`scene-slide.json`](crates/oc-dsl/tests/fixtures/dsl/scene-slide.json) 和
 [`scene-quiz.json`](crates/oc-dsl/tests/fixtures/dsl/scene-quiz.json)。
 
+## 连接 MCP Agent
+
+Agent 以 stdio 启动同一套课程工具；模型、提示词和凭据仍由 Agent 自己管理。以通用 MCP
+配置形态表示如下（把课程路径替换为 Agent 可访问的位置）：
+
+```json
+{
+  "mcpServers": {
+    "open-course": {
+      "command": "opencourse",
+      "args": ["mcp", "path/to/course.cr"]
+    }
+  }
+}
+```
+
+目标文件不存在时，Agent 先调用 `course_create`；之后仅通过 `course_get`、`course_apply` 和
+`course_validate` 读写课程。stdout 只承载 MCP JSON-RPC frame，诊断信息写到 stderr。
+
 ## `.cr` 文件包含什么
 
 ```text

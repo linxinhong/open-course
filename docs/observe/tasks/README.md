@@ -64,7 +64,7 @@ M2-01 MCP stdio/wire 契约
 |---|---|---|---|---|
 | M2-01 | [建立 MCP stdio 生命周期与四工具契约](m2-01-stdio-contract.md) | Done | 无 | `oc-mcp` wire/server contract |
 | M2-02 | [桥接 MCP 调用、课程命令与原子文件](m2-02-course-tool-bridge.md) | Done | M2-01 | `oc-mcp` handlers/apply |
-| M2-03 | [执行 Agent 接入验收并编写配置说明](m2-03-agent-acceptance.md) | Ready | M2-02 | `oc-cli` stdio entry、黑盒测试/文档 |
+| M2-03 | [执行 Agent 接入验收并编写配置说明](m2-03-agent-acceptance.md) | Blocked（仅待远端 CI） | M2-02 | `oc-cli` stdio entry、黑盒测试/文档 |
 
 M2 的状态与证据以 `m2-tasks.yaml` 为单一来源。
 

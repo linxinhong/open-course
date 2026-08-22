@@ -2,7 +2,7 @@
 
 ## 状态
 
-ready（M2-02 已完成）
+blocked（本地黑盒验收通过，仅待当前提交 push 后取得三平台 CI）
 
 ## 目标
 
@@ -47,4 +47,7 @@ L3。
 
 ## 交付
 
-报告 Agent transcript、配置、回滚、三平台 CI 和最终 M2 状态；未经授权不提交或 push。
+真实发布二进制黑盒 transcript 已覆盖 initialize、精确 tools/list、create、get、apply、validate、
+失败 batch 回滚与 shutdown；stdout 仅为 JSON-RPC，成功会话 stderr 为空，进程正常退出。
+README 已提供无 Provider 的 MCP stdio 配置。`cargo test -p oc-cli mcp_agent --offline`、workspace
+check/test/clippy/fmt、边界脚本和 cargo-deny 均通过；当前仅待 push 后记录 GitHub 三平台 CI。

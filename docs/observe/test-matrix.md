@@ -136,3 +136,13 @@ of execution order (no shared mutable state, no system clock, no network).
 | CLI failed batch preserves original bytes | `failed_batch_keeps_existing_course_bytes` | Pass |
 | Shippable dependency tree contains no LLM/HTTP client | `cargo tree -p oc-cli` negative match | Pass |
 | Current GitHub three-platform run | requires commit/push authorization | Blocked |
+
+## M2 MCP stdio acceptance (2026-08-22)
+
+| Behavior | Evidence | Status |
+|---|---|---|
+| Published binary serves the standard lifecycle | `crates/oc-cli/tests/mcp_agent.rs::mcp_agent_creates_edits_validates_and_rolls_back_over_stdio` | Pass |
+| Agent lists exactly four tools, reads Stage, then applies nested Scene JSON | same black-box transcript | Pass |
+| Failed two-operation batch leaves the course with two prior Scenes | same black-box transcript | Pass |
+| stdout is JSON-RPC only and successful session writes no stderr | same black-box transcript | Pass |
+| Current GitHub three-platform run | requires commit/push authorization | Blocked |

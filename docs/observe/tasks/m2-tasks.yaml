@@ -2,7 +2,7 @@ version: 1
 
 feature:
   title: M2 minimal agent MCP integration
-  status: in_progress
+  status: blocked
   architecture: m2-architecture.md
   external_dependency: M1-04
 
@@ -87,12 +87,28 @@ tasks:
   - id: M2-03
     title: Prove agent-facing integration and document setup
     card: m2-03-agent-acceptance.md
-    status: ready
+    status: blocked
     dependencies: [M2-02]
     risk_level: L3
     result:
-      owner: null
-      attempts: 0
+      owner: codex
+      attempts: 1
       completed_at: null
-      evidence: []
+      evidence:
+        - type: command
+          check: cargo test -p oc-cli mcp_agent --offline
+          status: pass
+          summary: Real child process completed initialize/list/create/get/apply/validate, rollback, and shutdown over stdio.
+        - type: assertion
+          check: MCP session protocol and persistence
+          status: pass
+          summary: stdout contained only JSON-RPC frames, stderr was empty, process exited successfully, and the generated .cr persisted.
+        - type: command
+          check: cargo check/test/clippy --workspace --offline, fmt, check-all, cargo deny
+          status: pass
+          summary: 144 workspace tests passed; all local gates passed.
+        - type: blocker
+          check: GitHub three-platform CI for current changes
+          status: blocked
+          summary: Local main is ahead of origin/main; a current remote run cannot exist until the user authorizes push.
       follow_up_candidates: []
