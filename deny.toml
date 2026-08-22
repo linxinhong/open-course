@@ -9,6 +9,9 @@ allow = [
     "ISC",
     "Unicode-3.0",
     "Zlib",
+    # webpki-roots ships public trust-anchor data required by reqwest's
+    # rustls TLS backend; its permissive data license is acceptable here.
+    "CDLA-Permissive-2.0",
 ]
 
 [bans]
