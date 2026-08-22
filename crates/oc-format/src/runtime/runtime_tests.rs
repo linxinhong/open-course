@@ -4,6 +4,7 @@ use super::*;
 
 fn session_record(id: &str) -> RuntimeRecord {
     RuntimeRecord::Session {
+        runtime_dsl_version: RuntimeRecord::current_runtime_dsl_version(),
         id: id.to_string(),
         time: 1_700_000_000_000,
         phase: SessionPhase::Start,
@@ -12,6 +13,7 @@ fn session_record(id: &str) -> RuntimeRecord {
 
 fn scene_visit_record(id: &str, scene: &str, rev: i64) -> RuntimeRecord {
     RuntimeRecord::SceneVisit {
+        runtime_dsl_version: RuntimeRecord::current_runtime_dsl_version(),
         id: id.to_string(),
         time: 1_700_000_000_000,
         scene_id: scene.to_string(),
@@ -23,6 +25,7 @@ fn scene_visit_record(id: &str, scene: &str, rev: i64) -> RuntimeRecord {
 
 fn playback_record(id: &str, scene: &str, rev: i64) -> RuntimeRecord {
     RuntimeRecord::Playback {
+        runtime_dsl_version: RuntimeRecord::current_runtime_dsl_version(),
         id: id.to_string(),
         time: 1_700_000_000_000,
         scene_id: scene.to_string(),
@@ -35,6 +38,7 @@ fn playback_record(id: &str, scene: &str, rev: i64) -> RuntimeRecord {
 
 fn chat_record(id: &str, scene: &str, rev: i64) -> RuntimeRecord {
     RuntimeRecord::Chat {
+        runtime_dsl_version: RuntimeRecord::current_runtime_dsl_version(),
         id: id.to_string(),
         time: 1_700_000_000_000,
         scene_id: scene.to_string(),
@@ -46,6 +50,7 @@ fn chat_record(id: &str, scene: &str, rev: i64) -> RuntimeRecord {
 
 fn tutor_qa_record(id: &str, scene: &str, rev: i64) -> RuntimeRecord {
     RuntimeRecord::TutorQa {
+        runtime_dsl_version: RuntimeRecord::current_runtime_dsl_version(),
         id: id.to_string(),
         time: 1_700_000_000_000,
         scene_id: scene.to_string(),
@@ -58,6 +63,7 @@ fn tutor_qa_record(id: &str, scene: &str, rev: i64) -> RuntimeRecord {
 
 fn quiz_attempt_record(id: &str, scene: &str, rev: i64) -> RuntimeRecord {
     RuntimeRecord::QuizAttempt {
+        runtime_dsl_version: RuntimeRecord::current_runtime_dsl_version(),
         id: id.to_string(),
         time: 1_700_000_000_000,
         scene_id: scene.to_string(),
@@ -100,8 +106,20 @@ fn content_records_require_scene_fields_on_deserialization() {
 }
 
 #[test]
+fn every_runtime_record_requires_a_runtime_contract_stamp() {
+    let unstamped = r#"{"id":"e","type":"session","time":1,"phase":"start"}"#;
+    let result: Result<RuntimeRecord, _> = serde_json::from_str(unstamped);
+    assert!(result.is_err(), "runtimeDslVersion must be required");
+
+    let stamped =
+        r#"{"runtimeDslVersion":"0.1.0","id":"e","type":"session","time":1,"phase":"start"}"#;
+    let record: RuntimeRecord = serde_json::from_str(stamped).expect("stamped runtime record");
+    assert_eq!(record.runtime_dsl_version(), "0.1.0");
+}
+
+#[test]
 fn session_records_do_not_require_scene() {
-    let ok = r#"{"id":"e","type":"session","time":1,"phase":"start"}"#;
+    let ok = r#"{"runtimeDslVersion":"0.1.0","id":"e","type":"session","time":1,"phase":"start"}"#;
     let record: RuntimeRecord = serde_json::from_str(ok).expect("session without scene");
     assert!(!record.requires_scene());
     assert_eq!(record.scene_id(), None);
@@ -126,14 +144,14 @@ fn append_keeps_old_lines_and_ends_with_newline() {
 fn append_fixes_missing_final_newline() {
     let mut log = RuntimeLog::from_content(
         "runtime/test.jsonl",
-        "{\"id\":\"old\",\"type\":\"session\",\"time\":1,\"phase\":\"start\"}",
+        "{\"runtimeDslVersion\":\"0.1.0\",\"id\":\"old\",\"type\":\"session\",\"time\":1,\"phase\":\"start\"}",
     );
     // No trailing newline initially
     assert!(!log.as_bytes().ends_with(b"\n"));
     log.append(&session_record("new")).unwrap();
     let s = String::from_utf8_lossy(log.as_bytes());
     // The old line's bytes are unchanged; a newline separates them.
-    assert!(s.starts_with("{\"id\":\"old\""));
+    assert!(s.starts_with("{\"runtimeDslVersion\":\"0.1.0\",\"id\":\"old\""));
     assert!(s.ends_with('\n'));
     assert_eq!(s.matches('\n').count(), 2);
 }
@@ -141,7 +159,7 @@ fn append_fixes_missing_final_newline() {
 #[test]
 fn bad_line_reports_line_number_without_content() {
     let content =
-        "{\"id\":\"ok\",\"type\":\"session\",\"time\":1,\"phase\":\"start\"}\n{not valid json\n";
+        "{\"runtimeDslVersion\":\"0.1.0\",\"id\":\"ok\",\"type\":\"session\",\"time\":1,\"phase\":\"start\"}\n{not valid json\n";
     let log = RuntimeLog::from_content("runtime/bad.jsonl", content);
     let records: Vec<_> = log.iter_records().collect();
     assert_eq!(records.len(), 2);

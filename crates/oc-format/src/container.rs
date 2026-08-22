@@ -1,12 +1,22 @@
 //! `.cr` ZIP container load/save.
 //!
 //! The container preserves:
-//! - the raw JSON DOM of `manifest.json` and `stage.json` (unknown fields),
+//! - the raw JSON DOM of `manifest.json`, `stage.json` and every
+//!   `scenes/*.json` (unknown fields),
 //! - a typed view over the known fields,
 //! - every other ZIP entry byte-for-byte.
 //!
 //! Saving patches only the known JSON fields and re-emits untouched entries
 //! unchanged, so unknown fields and unrelated entries survive a round trip.
+//!
+//! ## Encapsulated invariants
+//!
+//! All state is private and every mutation goes through a validating API.
+//! `save` re-checks the invariants before emitting a single byte: the
+//! format-version gate is re-parsed from the raw manifest DOM, entry names
+//! pass the safety check, and `runtime/*.jsonl` entries must still start
+//! with the exact bytes they carried at load time (append-only, workspace
+//! invariant 8).
 
 use std::collections::BTreeMap;
 use std::io::{Cursor, Read, Seek, Write};
@@ -15,7 +25,9 @@ use oc_dsl::{Course, Scene, Stage};
 use serde_json::Value;
 
 use crate::error::{FormatError, FormatResult};
-use crate::manifest::{Manifest, MANIFEST_ENTRY, SCENES_DIR, STAGE_ENTRY};
+use crate::manifest::{
+    check_writable_version, Manifest, MANIFEST_ENTRY, RUNTIME_DIR, SCENES_DIR, STAGE_ENTRY,
+};
 
 /// Default maximum number of entries in a `.cr` archive.
 pub const DEFAULT_MAX_ENTRIES: usize = 10_000;
@@ -67,18 +79,26 @@ struct SceneEntry {
 }
 
 /// The loaded `.cr` container.
+///
+/// All fields are private: every mutation path validates, and `save`
+/// re-checks the workspace invariants (raw-preserving writes, version
+/// gate, append-only runtime records) before emitting bytes.
 #[derive(Debug, Clone)]
 pub struct Container {
     /// Raw JSON DOM of `manifest.json` (all fields preserved).
-    pub manifest_raw: Value,
+    manifest_raw: Value,
     /// Typed view over the known manifest fields.
-    pub manifest: Manifest,
+    manifest: Manifest,
     /// Raw JSON DOM of `stage.json` (all fields preserved).
-    pub stage_raw: Value,
+    stage_raw: Value,
     /// `scenes/*.json` entries, in archive order.
     scenes: Vec<SceneEntry>,
     /// Entries other than the core JSON documents, in archive order.
-    pub entries: Vec<RawEntry>,
+    entries: Vec<RawEntry>,
+    /// Bytes each `runtime/*.jsonl` entry carried at load (or first-append)
+    /// time. The save path enforces that runtime entries only ever grow
+    /// beyond these bytes (append-only, workspace invariant 8).
+    runtime_baseline: BTreeMap<String, Vec<u8>>,
     /// Resource limits used during this load.
     pub limits: Limits,
 }
@@ -125,17 +145,34 @@ impl Container {
                 continue;
             }
 
-            if file.size() > limits.max_entry_size {
+            let declared_size = file.size();
+            if declared_size > limits.max_entry_size {
                 return Err(FormatError::EntryTooLarge {
                     name,
-                    size: file.size(),
+                    size: declared_size,
                     limit: limits.max_entry_size,
                 });
             }
 
-            let mut buf = Vec::with_capacity(file.size() as usize);
-            file.read_to_end(&mut buf)?;
-            total_size = total_size.saturating_add(buf.len() as u64);
+            // Do not trust ZIP metadata as the sole resource guard: a
+            // malformed central directory can understate the expanded size.
+            // Read at most one byte past the tighter remaining limit, then
+            // reject before an attacker-controlled stream can grow memory
+            // without bound.
+            let remaining_total = limits.max_total_size.saturating_sub(total_size);
+            let read_limit = limits.max_entry_size.min(remaining_total).saturating_add(1);
+            let capacity = declared_size.min(read_limit).min(64 * 1024) as usize;
+            let mut buf = Vec::with_capacity(capacity);
+            file.by_ref().take(read_limit).read_to_end(&mut buf)?;
+            let actual_size = buf.len() as u64;
+            if actual_size > limits.max_entry_size {
+                return Err(FormatError::EntryTooLarge {
+                    name,
+                    size: actual_size,
+                    limit: limits.max_entry_size,
+                });
+            }
+            total_size = total_size.saturating_add(actual_size);
             if total_size > limits.max_total_size {
                 return Err(FormatError::TotalSizeExceeded {
                     total: total_size,
@@ -185,36 +222,102 @@ impl Container {
 
         let manifest: Manifest = serde_json::from_value(manifest_raw.clone())?;
 
+        // Freeze the runtime bytes as the append-only baseline.
+        let runtime_baseline = entries
+            .iter()
+            .filter(|e| e.name.starts_with(RUNTIME_DIR))
+            .filter_map(|e| e.bytes.clone().map(|b| (e.name.clone(), b)))
+            .collect();
+
         Ok(Self {
             manifest_raw,
             manifest,
             stage_raw,
             scenes,
             entries,
+            runtime_baseline,
             limits,
         })
     }
 
+    /// The typed manifest view.
+    pub fn manifest(&self) -> &Manifest {
+        &self.manifest
+    }
+
+    /// Raw JSON DOM of `manifest.json` (all fields, including unknown ones).
+    pub fn manifest_raw(&self) -> &Value {
+        &self.manifest_raw
+    }
+
+    /// Raw JSON DOM of `stage.json` (all fields, including unknown ones).
+    pub fn stage_raw(&self) -> &Value {
+        &self.stage_raw
+    }
+
+    /// Names of every non-core entry (scene documents first, then the
+    /// remaining entries, mirroring save order).
+    pub fn entry_names(&self) -> impl Iterator<Item = &str> {
+        self.scenes
+            .iter()
+            .map(|e| e.name.as_str())
+            .chain(self.entries.iter().map(|e| e.name.as_str()))
+    }
+
+    /// Raw bytes of a byte-managed entry (assets, prompts, viewer, runtime
+    /// JSONL). Returns `None` for the JSON DOM entries (`manifest.json`,
+    /// `stage.json`, `scenes/*`) and for missing names.
+    pub fn entry_bytes(&self, name: &str) -> Option<&[u8]> {
+        self.entries
+            .iter()
+            .find(|e| e.name == name)
+            .and_then(|e| e.bytes.as_deref())
+    }
+
+    /// Insert or replace a byte-managed entry (assets, prompts, viewer).
+    ///
+    /// Reserved names are refused: the core JSON documents, `scenes/*`
+    /// ([`Container::set_scene`]) and `runtime/*`
+    /// ([`Container::append_runtime_record`]) each have a dedicated,
+    /// validating API.
+    pub fn set_entry_bytes(&mut self, name: &str, bytes: Vec<u8>) -> FormatResult<()> {
+        if is_reserved_entry_name(name) {
+            return Err(FormatError::ReservedEntryName {
+                name: name.to_string(),
+            });
+        }
+        if is_unsafe_name(name) {
+            return Err(FormatError::UnsafeEntryName(name.to_string()));
+        }
+        match self.entries.iter_mut().find(|e| e.name == name) {
+            Some(entry) => entry.bytes = Some(bytes),
+            None => self.entries.push(RawEntry {
+                name: name.to_string(),
+                bytes: Some(bytes),
+            }),
+        }
+        Ok(())
+    }
+
     /// Whether the loaded container can be saved by this build.
     ///
-    /// A manifest stamped with a newer `formatVersion` returns `false`;
-    /// such a container can still be inspected but never rewritten.
+    /// `false` when the manifest is stamped with a newer or malformed
+    /// `formatVersion`; such a container can still be inspected (read-only
+    /// diagnosis) but never rewritten.
     pub fn is_writable(&self) -> bool {
-        self.manifest.is_writable()
+        check_writable_version(&self.manifest_raw).is_ok()
     }
 
     /// Replace the typed manifest and its raw JSON (keeps unknown fields).
     ///
-    /// The new manifest must be writable by this build.
+    /// The new manifest must pass the same version gate the save path
+    /// applies: malformed and newer stamps are refused.
     pub fn set_manifest(&mut self, manifest: Manifest) -> FormatResult<()> {
-        if !manifest.is_writable() {
-            return Err(FormatError::NewerFormatVersion {
-                found: manifest.format_version.clone(),
-                supported: crate::manifest::WRITABLE_FORMAT_VERSION.to_string(),
-            });
-        }
-        // Patch known fields onto the raw DOM so unknown fields survive.
+        // Serialize first and gate on the candidate raw DOM so the check is
+        // identical to save's re-parse.
         let new_value = serde_json::to_value(&manifest)?;
+        check_writable_version(&new_value)?;
+        // Patch known fields onto the raw DOM so unknown fields survive.
         merge_json(&mut self.manifest_raw, &new_value);
         self.manifest = manifest;
         Ok(())
@@ -297,15 +400,11 @@ impl Container {
 
     /// Save the container to a byte vector.
     ///
-    /// Returns an error (and does not partially write) when the loaded
-    /// manifest is stamped with a newer format version.
+    /// Enforces every save-time invariant first (version gate re-parsed
+    /// from the raw manifest DOM, entry-name safety, append-only runtime
+    /// records); nothing is emitted when any check fails.
     pub fn save(&self) -> FormatResult<Vec<u8>> {
-        if !self.is_writable() {
-            return Err(FormatError::NewerFormatVersion {
-                found: self.manifest.format_version.clone(),
-                supported: crate::manifest::WRITABLE_FORMAT_VERSION.to_string(),
-            });
-        }
+        self.enforce_save_invariants()?;
 
         let mut cursor = Cursor::new(Vec::new());
         let mut writer = zip::ZipWriter::new(&mut cursor);
@@ -347,6 +446,45 @@ impl Container {
 
         writer.finish()?;
         Ok(cursor.into_inner())
+    }
+
+    /// Re-check every save-time invariant before a single byte is emitted.
+    fn enforce_save_invariants(&self) -> FormatResult<()> {
+        // (1) Version gate, re-parsed from the raw manifest DOM rather than
+        // the typed mirror: malformed and newer stamps are refused, so no
+        // code path can persist a future-stamped document.
+        check_writable_version(&self.manifest_raw)?;
+
+        // (2) Entry-name safety applies at save time too: entries added
+        // programmatically must pass the same rules as loaded ones.
+        for name in self.entry_names() {
+            if is_unsafe_name(name) {
+                return Err(FormatError::UnsafeEntryName(name.to_string()));
+            }
+        }
+
+        // (3) Runtime learning records are append-only: every runtime entry
+        // must still start with the exact bytes it carried at load (or at
+        // first-append) time.
+        for entry in &self.entries {
+            if !entry.name.starts_with(RUNTIME_DIR) {
+                continue;
+            }
+            let Some(bytes) = entry.bytes.as_deref() else {
+                continue;
+            };
+            let unchanged_prefix = self
+                .runtime_baseline
+                .get(&entry.name)
+                .is_some_and(|baseline| bytes.starts_with(baseline));
+            if !unchanged_prefix {
+                return Err(FormatError::AppendOnlyViolation {
+                    name: entry.name.clone(),
+                });
+            }
+        }
+
+        Ok(())
     }
 }
 
@@ -395,6 +533,15 @@ fn is_safe_entry_stem(stem: &str) -> bool {
         && stem
             .bytes()
             .all(|b| b.is_ascii_alphanumeric() || b == b'-' || b == b'_')
+}
+
+/// Whether `name` is managed by a dedicated (validating) API rather than
+/// the generic byte-level setter.
+fn is_reserved_entry_name(name: &str) -> bool {
+    name == MANIFEST_ENTRY
+        || name == STAGE_ENTRY
+        || is_scene_entry_name(name)
+        || name.starts_with(RUNTIME_DIR)
 }
 
 fn parse_scene_entry(entry: &SceneEntry) -> FormatResult<Scene> {
@@ -531,13 +678,13 @@ fn merge_json(target: &mut Value, patch: &Value) {
     }
 }
 
-// Keep `BTreeMap` import meaningful for deterministic future extension.
-#[allow(dead_code)]
-fn _sorted_entry_names(entries: &[RawEntry]) -> BTreeMap<&str, &RawEntry> {
-    entries.iter().map(|e| (e.name.as_str(), e)).collect()
-}
-
 #[cfg(test)]
 mod container_tests;
 #[cfg(test)]
+mod runtime_io_tests;
+#[cfg(test)]
 mod scenes_tests;
+
+/// Runtime JSONL integration: the append-only bridge between
+/// [`crate::runtime::RuntimeLog`] and the container.
+mod runtime_io;

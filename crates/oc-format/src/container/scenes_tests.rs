@@ -117,17 +117,13 @@ fn scene_upsert_matches_by_id_and_preserves_unknown_fields() {
     assert_eq!(raw["title"], "Intro (updated)");
     assert_eq!(raw["futureSceneField"]["keep"], json!([1, 2, 3]));
 
-    // Exactly one scene entry exists (upsert, not append).
+    // Exactly one scene entry exists (upsert, not append), keeping the
+    // original hand-written file name.
     let names: Vec<&str> = reloaded
-        .entries
-        .iter()
-        .map(|e| e.name.as_str())
+        .entry_names()
         .filter(|n| n.starts_with(SCENES_DIR))
         .collect();
-    assert!(
-        names.is_empty(),
-        "scenes live in the scenes list, not entries"
-    );
+    assert_eq!(names, ["scenes/intro-v1.json"]);
     assert_eq!(reloaded.scenes().unwrap().len(), 1);
 }
 

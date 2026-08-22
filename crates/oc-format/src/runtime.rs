@@ -25,6 +25,7 @@
 
 use std::fmt;
 
+use oc_dsl::RUNTIME_DSL_VERSION;
 use serde::{Deserialize, Serialize};
 
 use crate::error::FormatResult;
@@ -80,6 +81,10 @@ pub enum PlaybackAction {
 pub enum RuntimeRecord {
     /// A learning session start/end.
     Session {
+        /// Runtime-record contract version. Every persisted runtime record
+        /// is stamped; this line deliberately has no unversioned epoch.
+        #[serde(rename = "runtimeDslVersion")]
+        runtime_dsl_version: String,
         /// Stable event ID.
         id: String,
         /// Caller-injected epoch milliseconds.
@@ -90,6 +95,9 @@ pub enum RuntimeRecord {
     /// Enter/leave a scene with dwell time.
     #[serde(rename_all = "camelCase")]
     SceneVisit {
+        /// Runtime-record contract version.
+        #[serde(rename = "runtimeDslVersion")]
+        runtime_dsl_version: String,
         /// Stable event ID.
         id: String,
         /// Caller-injected epoch milliseconds.
@@ -107,6 +115,9 @@ pub enum RuntimeRecord {
     /// Playback controls.
     #[serde(rename_all = "camelCase")]
     Playback {
+        /// Runtime-record contract version.
+        #[serde(rename = "runtimeDslVersion")]
+        runtime_dsl_version: String,
         /// Stable event ID.
         id: String,
         /// Caller-injected epoch milliseconds.
@@ -127,6 +138,9 @@ pub enum RuntimeRecord {
     /// Classroom chat message.
     #[serde(rename_all = "camelCase")]
     Chat {
+        /// Runtime-record contract version.
+        #[serde(rename = "runtimeDslVersion")]
+        runtime_dsl_version: String,
         /// Stable event ID.
         id: String,
         /// Caller-injected epoch milliseconds.
@@ -143,6 +157,9 @@ pub enum RuntimeRecord {
     /// Tutoring Q&A turn.
     #[serde(rename_all = "camelCase")]
     TutorQa {
+        /// Runtime-record contract version.
+        #[serde(rename = "runtimeDslVersion")]
+        runtime_dsl_version: String,
         /// Stable event ID.
         id: String,
         /// Caller-injected epoch milliseconds.
@@ -162,6 +179,9 @@ pub enum RuntimeRecord {
     /// Quiz attempt result.
     #[serde(rename_all = "camelCase")]
     QuizAttempt {
+        /// Runtime-record contract version.
+        #[serde(rename = "runtimeDslVersion")]
+        runtime_dsl_version: String,
         /// Stable event ID.
         id: String,
         /// Caller-injected epoch milliseconds.
@@ -183,6 +203,11 @@ pub enum RuntimeRecord {
 }
 
 impl RuntimeRecord {
+    /// Current runtime-record contract stamp for newly constructed records.
+    pub fn current_runtime_dsl_version() -> String {
+        RUNTIME_DSL_VERSION.to_string()
+    }
+
     /// The event type discriminant.
     pub fn event_type(&self) -> EventType {
         match self {
@@ -210,6 +235,36 @@ impl RuntimeRecord {
             | Self::Chat { scene_id, .. }
             | Self::TutorQa { scene_id, .. }
             | Self::QuizAttempt { scene_id, .. } => Some(scene_id),
+        }
+    }
+
+    /// The serialized runtime-record contract version.
+    pub fn runtime_dsl_version(&self) -> &str {
+        match self {
+            Self::Session {
+                runtime_dsl_version,
+                ..
+            }
+            | Self::SceneVisit {
+                runtime_dsl_version,
+                ..
+            }
+            | Self::Playback {
+                runtime_dsl_version,
+                ..
+            }
+            | Self::Chat {
+                runtime_dsl_version,
+                ..
+            }
+            | Self::TutorQa {
+                runtime_dsl_version,
+                ..
+            }
+            | Self::QuizAttempt {
+                runtime_dsl_version,
+                ..
+            } => runtime_dsl_version,
         }
     }
 }

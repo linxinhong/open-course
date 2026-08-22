@@ -34,6 +34,64 @@ fn older_version_is_writable() {
 }
 
 #[test]
+fn malformed_version_compares_as_newer_and_is_not_writable() {
+    // Malformed stamps must sort as newer so the write gate refuses them;
+    // treating them as legacy is how a future document silently downgrades.
+    for bad in [
+        "garbage",
+        "0.1",
+        "1.2.3.4",
+        "v2.0.0",
+        "99999999999999999999.0.0",
+    ] {
+        assert_eq!(
+            compare_version_strings(bad, FORMAT_VERSION),
+            std::cmp::Ordering::Greater,
+            "malformed stamp {bad:?} must compare as newer"
+        );
+        assert_eq!(
+            compare_version_strings(FORMAT_VERSION, bad),
+            std::cmp::Ordering::Less
+        );
+        assert_eq!(compare_version_strings(bad, bad), std::cmp::Ordering::Equal);
+        let mut m = Manifest::new("Test", "0.1.0");
+        m.format_version = bad.to_string();
+        assert!(
+            !m.is_writable(),
+            "malformed stamp {bad:?} must not be writable"
+        );
+    }
+}
+
+#[test]
+fn writable_version_gate_rejects_malformed_raw_stamps() {
+    use serde_json::json;
+    for bad in ["garbage", "0.1", "99999999999999999999.0.0"] {
+        let raw = json!({ "formatVersion": bad });
+        assert!(matches!(
+            check_writable_version(&raw),
+            Err(crate::error::FormatError::MalformedFormatVersion { .. })
+        ));
+    }
+    // Absent / non-string stamps are malformed too.
+    assert!(matches!(
+        check_writable_version(&json!({})),
+        Err(crate::error::FormatError::MalformedFormatVersion { .. })
+    ));
+    assert!(matches!(
+        check_writable_version(&json!({ "formatVersion": 7 })),
+        Err(crate::error::FormatError::MalformedFormatVersion { .. })
+    ));
+    // Well-formed current and older stamps pass; newer is refused.
+    assert!(check_writable_version(&json!({ "formatVersion": "0.1.0" })).is_ok());
+    assert!(check_writable_version(&json!({ "formatVersion": "0.0.9" })).is_ok());
+    assert!(matches!(
+        check_writable_version(&json!({ "formatVersion": "9.9.9" })),
+        Err(crate::error::FormatError::NewerFormatVersion { .. })
+    ));
+}
+
+#[test]
 fn version_compare_orders() {
     assert_eq!(
         compare_version_strings("0.1.0", "0.1.0"),

@@ -47,6 +47,42 @@ pub enum FormatError {
         supported: String,
     },
 
+    /// The manifest format version is not a well-formed `x.y.z` stamp.
+    /// Refused rather than guessed as a writable legacy version - treating
+    /// a strange stamp as old is how a future document silently downgrades.
+    #[error("oc-format: malformed formatVersion {found:?} (expected \"x.y.z\"); save refused")]
+    MalformedFormatVersion {
+        /// The offending stamp (or a rendering of its absence).
+        found: String,
+    },
+
+    /// A `runtime/*.jsonl` entry no longer starts with the exact bytes it
+    /// carried at load (or first-append) time - the append-only
+    /// learning-record contract was violated.
+    #[error("oc-format: runtime entry {name} was modified beyond append; save refused")]
+    AppendOnlyViolation {
+        /// The offending runtime entry name.
+        name: String,
+    },
+
+    /// The entry name is managed by a dedicated API and cannot be written
+    /// through the generic byte-level setter.
+    #[error("oc-format: entry name {name} is reserved; use the dedicated API for it")]
+    ReservedEntryName {
+        /// The reserved entry name.
+        name: String,
+    },
+
+    /// A runtime source name cannot be turned into a safe `runtime/`
+    /// entry name.
+    #[error(
+        "oc-format: invalid runtime source {stream:?} (allowed: letters, digits, '-', '_'; max 128 chars)"
+    )]
+    InvalidRuntimeSource {
+        /// The rejected source name.
+        stream: String,
+    },
+
     /// A ZIP entry name is unsafe (absolute path or contains `..`).
     #[error("oc-format: unsafe ZIP entry name: {0}")]
     UnsafeEntryName(String),

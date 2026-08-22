@@ -16,7 +16,7 @@
 use oc_dsl::{migrate_stage_json, validate_scene, Scene, Stage};
 use oc_format::container::Container;
 use oc_format::manifest::{FORMAT_VERSION, MANIFEST_ENTRY, STAGE_ENTRY};
-use oc_format::runtime::{RuntimeLog, RuntimeRecord, SessionPhase, VisitTransition};
+use oc_format::runtime::{RuntimeRecord, SessionPhase, VisitTransition};
 use serde_json::{json, Value};
 use std::io::{Cursor, Write};
 
@@ -82,45 +82,49 @@ fn full_m0_round_trip_chain() {
 
     // Unknown manifest/stage fields preserved in raw DOM
     assert_eq!(
-        container.manifest_raw["unknownManifestField"]["nested"],
+        container.manifest_raw()["unknownManifestField"]["nested"],
         true
     );
     assert_eq!(
-        container.stage_raw["futureStageField"]["keep"],
+        container.stage_raw()["futureStageField"]["keep"],
         json!([1, 2, 3])
     );
 
-    // ── 3. Runtime records with two contentRevs ───────────────────────────
-    let mut log = RuntimeLog::new("runtime/visit.jsonl");
-    log.append(&RuntimeRecord::Session {
-        id: "session-1".to_string(),
-        time: 1_700_000_000_000,
-        phase: SessionPhase::Start,
-    })
-    .unwrap();
-    log.append(&RuntimeRecord::SceneVisit {
-        id: "visit-1".to_string(),
-        time: 1_700_000_000_001,
-        scene_id: "scene-quad".to_string(),
-        content_rev: 1,
-        transition: VisitTransition::Enter,
-        duration_ms: None,
-    })
-    .unwrap();
-    log.append(&RuntimeRecord::SceneVisit {
-        id: "visit-2".to_string(),
-        time: 1_700_000_000_002,
-        scene_id: "scene-quad".to_string(),
-        content_rev: 2,
-        transition: VisitTransition::Enter,
-        duration_ms: None,
-    })
-    .unwrap();
-
-    let log_before = log.as_bytes().to_vec();
+    // ── 3. Runtime records with two contentRevs, appended to the container
+    // (the only runtime write path) ───────────────────────────────────────
+    let mut container = container;
+    container
+        .append_runtime_record(
+            "session",
+            &RuntimeRecord::Session {
+                runtime_dsl_version: RuntimeRecord::current_runtime_dsl_version(),
+                id: "session-1".to_string(),
+                time: 1_700_000_000_000,
+                phase: SessionPhase::Start,
+            },
+        )
+        .unwrap();
+    for (id, rev, time) in [
+        ("visit-1", 1, 1_700_000_000_001u64),
+        ("visit-2", 2, 1_700_000_000_002),
+    ] {
+        container
+            .append_runtime_record(
+                "visit",
+                &RuntimeRecord::SceneVisit {
+                    runtime_dsl_version: RuntimeRecord::current_runtime_dsl_version(),
+                    id: id.to_string(),
+                    time: time as i64,
+                    scene_id: "scene-slide-1".to_string(),
+                    content_rev: rev,
+                    transition: VisitTransition::Enter,
+                    duration_ms: None,
+                },
+            )
+            .unwrap();
+    }
 
     // ── 4. Save / reload and assert ───────────────────────────────────────
-    let mut container = container;
     container.set_stage_json(&stage_value).unwrap();
     // Write the full course aggregate into the container: one
     // scenes/<id>.json document per scene.
@@ -130,7 +134,7 @@ fn full_m0_round_trip_chain() {
     let reloaded = Container::load(&saved).expect("reload");
 
     // DSL data unchanged
-    let reloaded_stage: Stage = serde_json::from_value(reloaded.stage_raw.clone()).unwrap();
+    let reloaded_stage: Stage = serde_json::from_value(reloaded.stage_raw().clone()).unwrap();
     assert_eq!(reloaded_stage.id, stage.id);
     assert_eq!(reloaded_stage.name, stage.name);
 
@@ -157,50 +161,83 @@ fn full_m0_round_trip_chain() {
 
     // Unknown fields preserved
     assert_eq!(
-        reloaded.manifest_raw["unknownManifestField"]["nested"],
+        reloaded.manifest_raw()["unknownManifestField"]["nested"],
         true
     );
     assert_eq!(
-        reloaded.stage_raw["futureStageField"]["keep"],
+        reloaded.stage_raw()["futureStageField"]["keep"],
         json!([1, 2, 3])
     );
 
     // Asset and unknown entries byte-identical
-    let asset_entry = reloaded
-        .entries
-        .iter()
-        .find(|e| e.name == "assets/logo.png")
-        .expect("asset entry");
     assert_eq!(
-        asset_entry.bytes.as_deref(),
+        reloaded.entry_bytes("assets/logo.png"),
         Some(b"\x89PNG\r\n\x1a\nfake-asset-bytes".as_slice())
     );
-    let unknown_entry = reloaded
-        .entries
-        .iter()
-        .find(|e| e.name == "unknown-entry.txt")
-        .expect("unknown entry");
     assert_eq!(
-        unknown_entry.bytes.as_deref(),
+        reloaded.entry_bytes("unknown-entry.txt"),
         Some(b"unknown-entry-content".as_slice())
     );
 
-    // Runtime records in order, old bytes unchanged
-    let records: Vec<_> = log.iter_records().collect();
-    assert_eq!(records.len(), 3);
+    // Runtime streams persisted inside the .cr: two sources, records in
+    // order, mixed contentRevs readable.
+    let mut sources = reloaded.runtime_sources();
+    sources.sort();
+    assert_eq!(sources, ["session", "visit"]);
+    let session_records: Vec<_> = reloaded
+        .runtime_log("session")
+        .unwrap()
+        .iter_records()
+        .collect();
+    assert_eq!(session_records.len(), 1);
     assert!(matches!(
-        &records[0],
+        &session_records[0],
         Ok(RuntimeRecord::Session { id, .. }) if id == "session-1"
     ));
+    let visit_bytes_round1 = reloaded
+        .entry_bytes("runtime/visit.jsonl")
+        .unwrap()
+        .to_vec();
+    let records: Vec<_> = reloaded
+        .runtime_log("visit")
+        .unwrap()
+        .iter_records()
+        .collect();
+    assert_eq!(records.len(), 2);
     assert!(matches!(
-        &records[1],
+        &records[0],
         Ok(RuntimeRecord::SceneVisit { content_rev: 1, .. })
     ));
     assert!(matches!(
-        &records[2],
+        &records[1],
         Ok(RuntimeRecord::SceneVisit { content_rev: 2, .. })
     ));
-    assert_eq!(log.as_bytes(), log_before.as_slice());
+
+    // Append-only across save/load cycles: a second append round leaves the
+    // first round's bytes as an exact prefix.
+    let mut round2 = reloaded;
+    round2
+        .append_runtime_record(
+            "visit",
+            &RuntimeRecord::SceneVisit {
+                runtime_dsl_version: RuntimeRecord::current_runtime_dsl_version(),
+                id: "visit-3".to_string(),
+                time: 1_700_000_000_003,
+                scene_id: "scene-slide-1".to_string(),
+                content_rev: 2,
+                transition: VisitTransition::Enter,
+                duration_ms: None,
+            },
+        )
+        .unwrap();
+    let saved2 = round2.save().expect("save round 2");
+    let round3 = Container::load(&saved2).expect("reload round 2");
+    let visit_bytes_round3 = round3.entry_bytes("runtime/visit.jsonl").unwrap();
+    assert!(visit_bytes_round3.starts_with(&visit_bytes_round1));
+    assert_eq!(
+        round3.runtime_log("visit").unwrap().iter_records().count(),
+        3
+    );
 
     // ── 5. Newer format version refused for save ──────────────────────────
     let future = json!({
